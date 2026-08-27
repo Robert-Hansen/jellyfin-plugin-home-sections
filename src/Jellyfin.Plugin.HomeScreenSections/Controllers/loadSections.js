@@ -418,6 +418,10 @@
         if (page !== null) {
             window.HssPageMeta.Page = page;
         } else {
+            // Capture the previous visit's handler before the metadata object is replaced
+            // below; it is removed once the new handler is registered so listeners never stack.
+            var previousScrollHandler = (window.HssPageMeta && window.HssPageMeta.ScrollHandler) || null;
+
             window.HssPageMeta = {
                 UsePagination: hssMeta.PaginationEnabled,
                 Page: 1,
@@ -425,7 +429,8 @@
                 LastScrollHeight: 0,
                 ScrollThreshold: 10,
                 PageHash: uuidv4(),
-                ScrollHandler: null
+                ScrollHandler: null,
+                PreviousScrollHandler: previousScrollHandler
             };
             
             // Setup the scrolly event
@@ -486,12 +491,13 @@
                 }
             }
             
-            if (window.HssPageMeta.ScrollHandler !== null) {
-                window.removeEventListener('scroll', window.HssPageMeta.ScrollHandler);
+            if (window.HssPageMeta.PreviousScrollHandler !== null && window.HssPageMeta.PreviousScrollHandler !== undefined) {
+                window.removeEventListener('scroll', window.HssPageMeta.PreviousScrollHandler);
+                window.HssPageMeta.PreviousScrollHandler = null;
             }
-            
+
             window.HssPageMeta.ScrollHandler = hssScrollHandler;
-            
+
             window.addEventListener('scroll', hssScrollHandler);
         }
         

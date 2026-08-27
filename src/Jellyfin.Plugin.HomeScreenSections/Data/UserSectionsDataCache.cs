@@ -15,6 +15,8 @@ namespace Jellyfin.Plugin.HomeScreenSections.Data
         public void Clear()
         {
             Cache.Clear();
+            PageHashOwnerIds.Clear();
+            PageHashExpiry.Clear();
         }
 
         /// <summary>
@@ -27,6 +29,15 @@ namespace Jellyfin.Plugin.HomeScreenSections.Data
                 if (entry.Value.UserId == userId)
                 {
                     Cache.TryRemove(entry.Key, out _);
+                }
+            }
+
+            foreach (KeyValuePair<Guid, Guid> entry in PageHashOwnerIds.ToArray())
+            {
+                if (entry.Value == userId)
+                {
+                    PageHashOwnerIds.TryRemove(entry.Key, out _);
+                    PageHashExpiry.TryRemove(entry.Key, out _);
                 }
             }
         }

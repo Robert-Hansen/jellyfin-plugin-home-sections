@@ -43,12 +43,16 @@ namespace Jellyfin.Plugin.HomeScreenSections.JellyfinVersionSpecific
                 .Where(x => x.CollectionType == CollectionTypeOptions.movies || x.IsMixedFolder(section.LibraryManager))
                 .FilterToUserPermitted(section.LibraryManager, user);
 
+            int effectiveLimit = limit ?? 24;
+
             IList<BaseItem>? similar = folders
                 .SelectMany(x =>
                 {
-                    var item = section.LibraryManager.GetParentItem(Guid.Parse(x.ItemId), user?.Id);
+                    // NOTE: named parentItem to avoid shadowing the watched item parameter;
+                    // ApplySimilarSettings must filter by the watched item's genres/tags.
+                    var parentItem = section.LibraryManager.GetParentItem(Guid.Parse(x.ItemId), user?.Id);
 
-                    if (item is not Folder folder)
+                    if (parentItem is not Folder folder)
                     {
                         folder = section.LibraryManager.GetUserRootFolder();
                     }
@@ -62,7 +66,7 @@ namespace Jellyfin.Plugin.HomeScreenSections.JellyfinVersionSpecific
                                 User = user,
                                 IsPlayed = isPlayed,
                                 DtoOptions = dtoOptions,
-                                Limit = 24,
+                                Limit = effectiveLimit,
                                 Recursive = true,
                                 ParentId = Guid.Parse(x.ItemId ?? Guid.Empty.ToString()),
                             }.ApplySimilarSettings(item)
@@ -89,7 +93,7 @@ namespace Jellyfin.Plugin.HomeScreenSections.JellyfinVersionSpecific
                 })
                 .Where(x => x.Score > 0)
                 .OrderByDescending(x => x.Score)
-                .Take(24)
+                .Take(effectiveLimit)
                 .ToList();
 
             scoredSimilar.Shuffle();

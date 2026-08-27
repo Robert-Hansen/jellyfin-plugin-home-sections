@@ -176,75 +176,25 @@ namespace Jellyfin.Plugin.HomeScreenSections.HomeScreen.Sections.RecentlyAdded
             const int c_resultLimit = 16;
             const int c_batchSize = 16;
 
-            // Default behaviour is to get the 16 most recently added items from each library that matches, then order that by date created and take 16.
-            // The reason we do this is to ensure that we always get 16 items, even if there is only 1 library that matches our type.
-            return folders
-                .SelectMany(x =>
+            IEnumerable<BaseItem> QueryFolder(BaseItem item)
+            {
+                if (item is not Folder folder)
                 {
-                    BaseItem item = folderOverride ?? _libraryManager.GetParentItem(Guid.Parse(x.ItemId), user?.Id);
+                    folder = _libraryManager.GetUserRootFolder();
+                }
 
-                    if (item is not Folder folder)
+                bool groupEpisodes = HomeScreenSectionPayload.GetEffectiveBoolConfig(
+                    Section ?? string.Empty,
+                    "groupEpisodes"
+                );
+                if (groupEpisodes)
+                {
+                    List<BaseItem> rawItems = new List<BaseItem>();
+                    bool finishedLibrary = false;
+
+                    while (!finishedLibrary)
                     {
-                        folder = _libraryManager.GetUserRootFolder();
-                    }
-
-                    bool groupEpisodes = HomeScreenSectionPayload.GetEffectiveBoolConfig(
-                        Section ?? string.Empty,
-                        "groupEpisodes"
-                    );
-                    if (groupEpisodes)
-                    {
-                        List<BaseItem> rawItems = new List<BaseItem>();
-                        bool finishedLibrary = false;
-
-                        while (!finishedLibrary)
-                        {
-                            IReadOnlyList<BaseItem> items = folder
-                                .GetItems(
-                                    new InternalItemsQuery(user)
-                                    {
-                                        ExcludeItemTypes = new[] { BaseItemKind.Folder },
-                                        MediaTypes = new[] { MediaType.Video, MediaType.Audio },
-                                        DtoOptions = dtoOptions,
-                                        IsPlayed = isPlayed,
-                                        OrderBy = new[] { (ItemSortBy.DateCreated, SortOrder.Descending) },
-                                        Limit = c_batchSize,
-                                        ExcludeItemIds = rawItems.Select(i => i.Id).ToArray(),
-                                        IsMissing = false,
-                                        Recursive = true,
-                                        ParentId = folder.Id,
-                                    }
-                                )
-                                .Items;
-
-                            rawItems.AddRange(items);
-
-                            List<RecentItem> collapsed = CollapseEpisodes(rawItems, user, dtoOptions);
-
-                            if (collapsed.Count >= c_resultLimit)
-                            {
-                                return collapsed
-                                    .OrderByDescending(y => y.SortDate)
-                                    .Take(c_resultLimit)
-                                    .Select(y => y.Item)
-                                    .ToArray();
-                            }
-
-                            if (items.Count < c_batchSize)
-                            {
-                                finishedLibrary = true;
-                            }
-                        }
-
-                        return CollapseEpisodes(rawItems, user, dtoOptions)
-                            .OrderByDescending(y => y.SortDate)
-                            .Take(c_resultLimit)
-                            .Select(y => y.Item)
-                            .ToArray();
-                    }
-                    else
-                    {
-                        return folder
+                        IReadOnlyList<BaseItem> items = folder
                             .GetItems(
                                 new InternalItemsQuery(user)
                                 {
@@ -253,15 +203,72 @@ namespace Jellyfin.Plugin.HomeScreenSections.HomeScreen.Sections.RecentlyAdded
                                     DtoOptions = dtoOptions,
                                     IsPlayed = isPlayed,
                                     OrderBy = new[] { (ItemSortBy.DateCreated, SortOrder.Descending) },
-                                    Limit = c_resultLimit,
+                                    Limit = c_batchSize,
+                                    ExcludeItemIds = rawItems.Select(i => i.Id).ToArray(),
                                     IsMissing = false,
                                     Recursive = true,
                                     ParentId = folder.Id,
                                 }
                             )
                             .Items;
+
+                        rawItems.AddRange(items);
+
+                        List<RecentItem> collapsed = CollapseEpisodes(rawItems, user, dtoOptions);
+
+                        if (collapsed.Count >= c_resultLimit)
+                        {
+                            return collapsed
+                                .OrderByDescending(y => y.SortDate)
+                                .Take(c_resultLimit)
+                                .Select(y => y.Item)
+                                .ToArray();
+                        }
+
+                        if (items.Count < c_batchSize)
+                        {
+                            finishedLibrary = true;
+                        }
                     }
-                })
+
+                    return CollapseEpisodes(rawItems, user, dtoOptions)
+                        .OrderByDescending(y => y.SortDate)
+                        .Take(c_resultLimit)
+                        .Select(y => y.Item)
+                        .ToArray();
+                }
+                else
+                {
+                    return folder
+                        .GetItems(
+                            new InternalItemsQuery(user)
+                            {
+                                ExcludeItemTypes = new[] { BaseItemKind.Folder },
+                                MediaTypes = new[] { MediaType.Video, MediaType.Audio },
+                                DtoOptions = dtoOptions,
+                                IsPlayed = isPlayed,
+                                OrderBy = new[] { (ItemSortBy.DateCreated, SortOrder.Descending) },
+                                Limit = c_resultLimit,
+                                IsMissing = false,
+                                Recursive = true,
+                                ParentId = folder.Id,
+                            }
+                        )
+                        .Items;
+                }
+            }
+
+            // Default behaviour is to get the 16 most recently added items from each library that matches, then order that by date created and take 16.
+            // The reason we do this is to ensure that we always get 16 items, even if there is only 1 library that matches our type.
+            // A folder override is the sole query source; the virtual-folder iteration only applies without one.
+            IEnumerable<BaseItem> results =
+                folderOverride != null
+                    ? QueryFolder(folderOverride)
+                    : folders.SelectMany(x =>
+                        QueryFolder(_libraryManager.GetParentItem(Guid.Parse(x.ItemId), user?.Id))
+                    );
+
+            return results
                 .DistinctBy(x => x.Id)
                 .OrderByDescending(x => GetSortDateForItem(x, user, dtoOptions))
                 .Take(16);

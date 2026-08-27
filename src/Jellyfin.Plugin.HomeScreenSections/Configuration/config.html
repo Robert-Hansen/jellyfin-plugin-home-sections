@@ -1308,6 +1308,23 @@
                 refreshSectionDirtyState();
             }
 
+            function pluginConfigurationsEqual(a, b) {
+                const listA = Array.isArray(a) ? a : [];
+                const listB = Array.isArray(b) ? b : [];
+                if (listA.length !== listB.length) {
+                    return false;
+                }
+                const normalize = function (value) {
+                    return value === undefined || value === null ? '' : String(value);
+                };
+                return listA.every(function (entry, index) {
+                    const other = listB[index] || {};
+                    return normalize(entry.Key) === normalize(other.Key)
+                        && normalize(entry.Value) === normalize(other.Value)
+                        && normalize(entry.Type) === normalize(other.Type);
+                });
+            }
+
             function sectionSnapshotsEqual(a, b) {
                 if (!a || !b) {
                     return false;
@@ -1319,7 +1336,8 @@
                     && Number(a.LowerLimit) === Number(b.LowerLimit)
                     && Number(a.UpperLimit) === Number(b.UpperLimit)
                     && Number(a.OrderIndex) === Number(b.OrderIndex)
-                    && String(a.ViewMode || '') === String(b.ViewMode || '');
+                    && String(a.ViewMode || '') === String(b.ViewMode || '')
+                    && pluginConfigurationsEqual(a.PluginConfigurations, b.PluginConfigurations);
             }
 
             function refreshSectionDirtyState() {

@@ -645,7 +645,15 @@ namespace Jellyfin.Plugin.HomeScreenSections.Services
 
             foreach (Guid pageHash in expiredPageHashes)
             {
+                // Discard all temp-page metadata together so an expired hash cannot be
+                // resurrected by GetActiveTempPageCacheForUser or an expiry extension.
                 _dataCache.Cache.TryRemove(pageHash, out _);
+                _dataCache.PageHashOwnerIds.TryRemove(pageHash, out _);
+                _dataCache.PageHashExpiry.TryRemove(pageHash, out _);
+                if (_buildTasks.TryGetValue(pageHash, out Task? buildTask) && buildTask.IsCompleted)
+                {
+                    _buildTasks.TryRemove(pageHash, out _);
+                }
             }
         }
 

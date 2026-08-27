@@ -7,7 +7,7 @@
             >$(JellyfinVersion)</JellyfinNugetVersion>
         <JellyfinNugetVersion Condition="$(JellyfinVersion.StartsWith('12.0.0'))">12.0.0-rc2</JellyfinNugetVersion>
         <TargetFramework Condition="$(JellyfinVersion.StartsWith('10.11'))">net9.0</TargetFramework>
-        <TargetFramework Condition="$(JellyfinVersion.StartsWith('12.'))">net10.0</TargetFramework>
+        <TargetFramework Condition="$(JellyfinVersion.StartsWith('12.0'))">net10.0</TargetFramework>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
@@ -58,6 +58,18 @@
         <Compile Remove="JellyfinVersionSpecific/12.0/*.cs" />
     </ItemGroup>
     <!-- Add new section here for any major plugin update -->
+
+    <!-- Reject Jellyfin versions whose web-client hook mappings we do not ship, instead of
+         silently producing a plugin with un-substituted hook placeholders in loadSections.js. -->
+    <Target
+        Name="ValidateJellyfinVersion"
+        BeforeTargets="_CheckForUnsupportedTargetFramework;_CheckForInvalidConfigurationAndPlatform;Restore;CollectPackageReferences"
+    >
+        <Error
+            Condition="!$(JellyfinVersion.StartsWith('10.11')) AND !$(JellyfinVersion.StartsWith('12.0'))"
+            Text="Unsupported JellyfinVersion '$(JellyfinVersion)'. Supported version lines are 10.11.x (net9.0) and 12.0.x (net10.0); other minors need their own web-client hook mappings in TransformationPatches.LoadSections."
+        />
+    </Target>
 
     <PropertyGroup>
         <EnableRepack>false</EnableRepack>

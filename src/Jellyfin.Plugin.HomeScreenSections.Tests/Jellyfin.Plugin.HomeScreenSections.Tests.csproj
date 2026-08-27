@@ -1,14 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
         <TargetFramework Condition="$(JellyfinVersion.StartsWith('10.11'))">net9.0</TargetFramework>
-        <TargetFramework Condition="$(JellyfinVersion.StartsWith('12.'))">net10.0</TargetFramework>
+        <TargetFramework Condition="$(JellyfinVersion.StartsWith('12.0'))">net10.0</TargetFramework>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <IsPackable>false</IsPackable>
     </PropertyGroup>
 
     <!-- Shared test sources branch on this where Jellyfin 12 changed member signatures. -->
-    <PropertyGroup Condition="$(JellyfinVersion.StartsWith('12.'))">
+    <PropertyGroup Condition="$(JellyfinVersion.StartsWith('12.0'))">
         <DefineConstants>$(DefineConstants);JELLYFIN_V12</DefineConstants>
     </PropertyGroup>
 
@@ -31,7 +31,7 @@
     <ItemGroup Condition="$(JellyfinVersion.StartsWith('10.11'))">
         <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.116.1" />
     </ItemGroup>
-    <ItemGroup Condition="$(JellyfinVersion.StartsWith('12.'))">
+    <ItemGroup Condition="$(JellyfinVersion.StartsWith('12.0'))">
         <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.119.4" />
     </ItemGroup>
 

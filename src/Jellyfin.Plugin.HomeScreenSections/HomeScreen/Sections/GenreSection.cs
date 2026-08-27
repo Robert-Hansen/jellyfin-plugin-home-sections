@@ -173,9 +173,10 @@ public class GenreSection : IHomeScreenSection
 
     private List<BaseItem> GetMoviesForGenre(User? user, Genre genre, DtoOptions dtoOptions, bool? isPlayed)
     {
+        // Match GetMovieFolderIds so mixed-folder libraries contribute genre results too.
         VirtualFolderInfo[] folders = _libraryManager
             .GetVirtualFolders()
-            .Where(x => x.CollectionType == CollectionTypeOptions.movies)
+            .Where(x => x.CollectionType == CollectionTypeOptions.movies || x.IsMixedFolder(_libraryManager))
             .FilterToUserPermitted(_libraryManager, user);
 
         return folders
