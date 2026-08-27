@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en" xmlns="http://www.w3.org/1999/html">
 <head>
     <title>Home Screen Sections</title>
@@ -338,21 +338,21 @@
                             </label>
                             <div class="fieldDescription" data-i18n="AdminDeveloperModeDesc">Disable browser caching for plugin resources during development.</div>
                         </div>
-                        <div style="margin-top: 1em;">
-                            <div style="display: flex; gap: 1em; align-items: center; flex-wrap: wrap;">
-                                <button type="button" id="btnBustHomeSectionsCache" class="raised button-submit emby-button">
-                                    <span data-i18n="AdminBustStaticCache">Bust Static Assets Cache</span>
-                                </button>
-                                <button type="button" id="btnBustAllCaches" class="raised emby-button" style="background-color: #2196F3;">
-                                    <span data-i18n="AdminBustAllCaches">Bust All Caches (Assets + Index)</span>
-                                </button>
-                                <span id="cacheBustStatus" style="color: #52b54b; display: none; font-weight: bold;"></span>
-                            </div>
-                            <div style="margin-top: 0.5em; font-size: 0.9em; color: #ccc;" data-i18n-html="AdminCacheDescriptions">
-                                <strong>Static Assets Cache:</strong> Clears browser cache for CSS/JS files only.<br>
-                                <strong>All Caches:</strong> Clears both static assets and index.html transformation cache.
-                            </div>
-                        </div>
+<!--                        <div style="margin-top: 1em;">-->
+<!--                            <div style="display: flex; gap: 1em; align-items: center; flex-wrap: wrap;">-->
+<!--                                <button type="button" id="btnBustHomeSectionsCache" class="raised button-submit emby-button">-->
+<!--                                    <span data-i18n="AdminBustStaticCache">Bust Static Assets Cache</span>-->
+<!--                                </button>-->
+<!--                                <button type="button" id="btnBustAllCaches" class="raised emby-button" style="background-color: #2196F3;">-->
+<!--                                    <span data-i18n="AdminBustAllCaches">Bust All Caches (Assets + Index)</span>-->
+<!--                                </button>-->
+<!--                                <span id="cacheBustStatus" style="color: #52b54b; display: none; font-weight: bold;"></span>-->
+<!--                            </div>-->
+<!--                            <div style="margin-top: 0.5em; font-size: 0.9em; color: #ccc;" data-i18n-html="AdminCacheDescriptions">-->
+<!--                                <strong>Static Assets Cache:</strong> Clears browser cache for CSS/JS files only.<br>-->
+<!--                                <strong>All Caches:</strong> Clears both static assets and index.html transformation cache.-->
+<!--                            </div>-->
+<!--                        </div>-->
                     </div>
                 </fieldset>
 
@@ -899,11 +899,61 @@
                             </select>
                         </div>
                     </div>
+                    <div class="section-field" data-id="pluginConfigurationOptionsWrapper" style="display: none;">
+                        <table style="width: 100%;">
+                            <thead style="font-weight: bold;">
+                                <tr>
+                                    <td style="width: 50%" data-i18n="AdminPerSectionSetting_Configuration">Configuration</td>
+                                    <td style="width: 50%" data-i18n="AdminPerSectionSetting_Value">Value</td>
+                                </tr>
+                            </thead>
+                            <tbody data-id="pluginConfigurationOptionsContainer"></tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
         </div>
     </template>
 
+    <template id="pluginConfigurationOptionTemplate_Checkbox">
+        <tr>
+            <td data-id="label"></td>
+            <td>
+                <div class="checkboxContainer checkboxContainer-withDescription" style="margin-top: 1px;">
+                    <label class="emby-checkbox-label">
+                        <input data-id="value" type="checkbox" is="emby-checkbox" data-embycheckbox="true" class="emby-checkbox">
+                        <span class="checkboxLabel"></span>
+                        <span class="checkboxOutline">
+                            <span class="material-icons checkboxIcon checkboxIcon-checked check" aria-hidden="true"></span>
+                            <span class="material-icons checkboxIcon checkboxIcon-unchecked " aria-hidden="true"></span>
+                        </span>
+                    </label>
+                </div>
+            </td>
+        </tr>
+    </template>
+
+    <template id="pluginConfigurationOptionTemplate_Dropdown">
+        <tr>
+            <td data-id="label"></td>
+            <td><select is="emby-select" class="emby-select-withcolor emby-select" style="width: 100%; text-align: center;" data-id="value"></select></td>
+        </tr>
+    </template>
+
+    <template id="pluginConfigurationOptionTemplate_TextBox">
+        <tr>
+            <td data-id="label"></td>
+            <td><input type="text" style="width: 100%; " data-id="value" /></td>
+        </tr>
+    </template>
+
+    <template id="pluginConfigurationOptionTemplate_NumberBox">
+        <tr>
+            <td data-id="label"></td>
+            <td><input type="number" style="width: 100%; " data-id="value" /></td>
+        </tr>
+    </template>
+    
     <script type="text/javascript">
         (() => {
             // Plugin GUID for configuration API
@@ -1673,8 +1723,11 @@
             }
 
             function addSectionSetting(sectionConfig, sectionInfo) {
+                console.log('Adding section setting for', sectionConfig.name, sectionInfo);
+                
                 const sectionWrapper = document.querySelector('#sectionWrapper');
                 const template = document.querySelector('#sectionConfigTemplate').content.cloneNode(true);
+                const configOptions = template.querySelector('[data-id=pluginConfigurationOptionsContainer]');
 
                 template.querySelector('[data-id=hiddenSectionId]').value = sectionConfig.SectionId;
                 template.querySelector('[data-id=lblSectionName]').innerHTML = sectionInfo.DisplayText;
@@ -1719,6 +1772,41 @@
                 if (moveDownBtn) {
                     moveDownBtn.setAttribute('title', moveDownTitle);
                     moveDownBtn.setAttribute('aria-label', moveDownTitle);
+                }
+                
+                sectionInfo.PluginConfigurationOptions.forEach(option => {
+                    const configOptionTemplate = document.querySelector(`#pluginConfigurationOptionTemplate_` + option.Type).content.cloneNode(true);
+                    const label = configOptionTemplate.querySelector('[data-id=label]');
+                    label.innerText = option.Name
+                    label.setAttribute('data-key', option.Key);
+                    label.setAttribute('data-i18n', option.TranslationKey);
+                    
+                    const configEntry = sectionConfig.PluginConfigurations.find((config) => config.Key === option.Key);
+                    
+                    if (option.Type === 'Checkbox') {
+                        const configOptionCheckbox = configOptionTemplate.querySelector('[data-id=value]');
+                        configOptionCheckbox.checked = (configEntry?.Value ?? option.DefaultValue.toString()).toLowerCase() === 'true';
+                    } else if (option.Type === 'Dropdown') {
+                        const configOptionDropdown = configOptionTemplate.querySelector('[data-id=value]');
+                        for (const key in option.DropdownOptions) {
+                            const optionEl = document.createElement('option');
+                            optionEl.value = key;
+                            optionEl.innerText = option.DropdownOptions[key];
+                            optionEl.setAttribute('data-i18n', option.TranslationKey + '_' + key);
+                            configOptionDropdown.appendChild(optionEl);
+                        }
+                        
+                        configOptionDropdown.value = configEntry?.Value ?? option.DefaultValue;
+                    } else {
+                        const configOptionInput = configOptionTemplate.querySelector('[data-id=value]');
+                        configOptionInput.value = configEntry?.Value ?? option.DefaultValue;
+                    }
+
+                    configOptions.appendChild(configOptionTemplate);
+                })
+                
+                if (sectionInfo.PluginConfigurationOptions.length > 0) {
+                    template.querySelector('[data-id=pluginConfigurationOptionsWrapper]').style.display = 'block';
                 }
 
                 sectionWrapper.appendChild(template);
@@ -1787,9 +1875,46 @@
                         UpperLimit: parseInt(card.querySelector('[data-id=txtSectionMaxLimit]').value, 10) || 0,
                         OrderIndex: index,
                         ViewMode: card.querySelector('[data-id=viewModeSelect]').value,
-                        HideWatchedItems: card.querySelector('[data-id=chkHideWatchedItems]').checked
+                        HideWatchedItems: card.querySelector('[data-id=chkHideWatchedItems]').checked,
+                        PluginConfigurations: collectPluginConfigurations(card)
                     };
                 });
+            }
+
+            function collectPluginConfigurations(card) {
+                const container = card.querySelector('[data-id=pluginConfigurationOptionsContainer]');
+                if (!container) {
+                    return [];
+                }
+
+                const entries = [];
+                container.querySelectorAll('tr').forEach(function (option) {
+                    const label = option.querySelector('[data-id=label]');
+                    const valueInput = option.querySelector('[data-id=value]');
+                    if (!label || !valueInput) {
+                        return;
+                    }
+
+                    let value;
+                    let type = 'string';
+                    if (valueInput.type === 'checkbox') {
+                        type = 'boolean';
+                        value = valueInput.checked;
+                    } else {
+                        value = valueInput.value;
+
+                        if (valueInput.type === 'number') {
+                            type = 'decimal';
+                        }
+                    }
+
+                    entries.push({
+                        Key: label.attributes['data-key'].value,
+                        Value: value,
+                        Type: type
+                    });
+                });
+                return entries;
             }
 
             function collectSectionSettingsForSave() {
@@ -1802,7 +1927,8 @@
                         UpperLimit: section.UpperLimit,
                         OrderIndex: section.OrderIndex,
                         ViewMode: section.ViewMode,
-                        HideWatchedItems: section.HideWatchedItems
+                        HideWatchedItems: section.HideWatchedItems,
+                        PluginConfigurations: section.PluginConfigurations
                     };
                 });
             }
@@ -2193,7 +2319,8 @@
                                         UpperLimit: sectionType.Limit,
                                         ViewMode: sectionType.ViewMode,
                                         OrderIndex: 999,
-                                        HideWatchedItems: false
+                                        HideWatchedItems: false,
+                                        PluginConfigurations: []
                                     };
                                 }
                                 return { sectionConfig, sectionType };

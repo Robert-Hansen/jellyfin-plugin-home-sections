@@ -11,6 +11,10 @@ using Jellyfin.Plugin.HomeScreenSections.Library;
 using Jellyfin.Plugin.HomeScreenSections.Model;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Controller;
+using MediaBrowser.Controller.Entities;
+using MediaBrowser.Controller.Library;
+using MediaBrowser.Model.Entities;
+using MediaBrowser.Model.Querying;
 using MediaBrowser.Model.Tasks;
 using Microsoft.Extensions.Logging;
 using Newtonsoft.Json;
@@ -30,16 +34,21 @@ namespace Jellyfin.Plugin.HomeScreenSections.Services
 
         private readonly IServerApplicationHost _serverApplicationHost;
         private readonly IApplicationPaths _applicationPaths;
+        private readonly ILibraryManager _libraryManager;
         private readonly ILogger<HomeScreenSectionsPlugin> _logger;
+
+        private Dictionary<string, Guid> _registeredTransforms = new(StringComparer.Ordinal);
 
         public StartupService(
             IServerApplicationHost serverApplicationHost,
             IApplicationPaths applicationPaths,
+            ILibraryManager libraryManager,
             ILogger<HomeScreenSectionsPlugin> logger
         )
         {
             _serverApplicationHost = serverApplicationHost;
             _applicationPaths = applicationPaths;
+            _libraryManager = libraryManager;
             _logger = logger;
         }
 
@@ -80,7 +89,8 @@ namespace Jellyfin.Plugin.HomeScreenSections.Services
                         TimeSpan.FromMilliseconds(250)
                     );
 
-                    Guid guid = Guid.NewGuid();
+                    Guid guid = _registeredTransforms.GetValueOrDefault(jsChunk, Guid.NewGuid());
+                    _registeredTransforms[jsChunk] = guid;
                     PluginLog.FoundLoadSections(_logger, fileName, guid);
 
                     JObject payload = new JObject();
@@ -112,6 +122,28 @@ namespace Jellyfin.Plugin.HomeScreenSections.Services
                             ?.Invoke(null, new object?[] { payload });
                     }
                 }
+            }
+            else
+            {
+                PluginLog.FileTransformationPluginMissing(_logger);
+            }
+
+            Assembly? pluginPagesAssembly = AssemblyLoadContext
+                .All.SelectMany(x => x.Assemblies)
+                .FirstOrDefault(x => x.FullName?.Contains(".PluginPages", StringComparison.Ordinal) ?? false);
+
+            if (pluginPagesAssembly == null)
+            {
+                PluginLog.PluginPagesPluginMissing(_logger);
+            }
+
+            List<VirtualFolderInfo> libraries = _libraryManager.GetVirtualFolders();
+
+            foreach (VirtualFolderInfo library in libraries)
+            {
+                HomeScreenSectionsPlugin.Instance.CollectionFolderMixedStatus[library.Name] = library.IsMixedFolder(
+                    _libraryManager
+                );
             }
         }
 

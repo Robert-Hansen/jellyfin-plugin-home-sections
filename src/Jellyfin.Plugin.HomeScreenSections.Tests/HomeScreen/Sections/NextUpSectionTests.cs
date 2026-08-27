@@ -56,18 +56,12 @@ public class NextUpSectionTests
             )
             .Returns(new QueryResult<BaseItem>(items));
 
-        // GetBaseItemDtos' fourth parameter is optional, and expression trees cannot be
-        // compiled against optional arguments, so it is matched explicitly.
-        _dtoService
-            .Setup(service =>
-                service.GetBaseItemDtos(
-                    It.IsAny<IReadOnlyList<BaseItem>>(),
-                    It.IsAny<DtoOptions>(),
-                    It.IsAny<User>(),
-                    It.IsAny<BaseItem>()
-                )
-            )
-            .Returns(items.Select(_ => new BaseItemDto { Id = Guid.NewGuid() }).ToArray());
+        // GetBaseItemDtos' trailing parameters are optional, and expression trees cannot be
+        // compiled against optional arguments, so TestDtos matches the full argument list.
+        TestDtos.StubGetBaseItemDtos(
+            _dtoService,
+            _ => items.Select(_ => new BaseItemDto { Id = Guid.NewGuid() }).ToArray()
+        );
     }
 
     [Fact]

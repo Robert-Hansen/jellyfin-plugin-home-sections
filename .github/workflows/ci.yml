@@ -19,8 +19,8 @@ jobs:
         uses: actions/setup-dotnet@v5
         with:
           dotnet-version: |
-            8.0.x
             9.0.x
+            10.0.x
 
       # Analyzers + TreatWarningsAsErrors come from src/Directory.Build.props
       # (Meziantou.Analyzer + .NET analyzers). Build fails on enforced rules.
@@ -31,39 +31,51 @@ jobs:
           -c Release
           -p:JellyfinVersion=10.11.11
 
-      - name: Build plugin (10.10.7)
+      - name: Build plugin (12.0.0)
         run: >
           dotnet build
           src/Jellyfin.Plugin.HomeScreenSections/Jellyfin.Plugin.HomeScreenSections.csproj
           -c Release
-          -p:JellyfinVersion=10.10.7
+          -p:JellyfinVersion=12.0.0
 
-      - name: Test with coverage
+      - name: Test with coverage (10.11.11)
         run: >
           dotnet test
           src/Jellyfin.Plugin.HomeScreenSections.Tests/Jellyfin.Plugin.HomeScreenSections.Tests.csproj
           -c Release
+          -p:JellyfinVersion=10.11.11
           --verbosity normal
           --collect:"XPlat Code Coverage"
-          --results-directory ./TestResults
+          --results-directory ./TestResults/10.11.11
 
-      # Fails the build when line coverage drops below 80%.
+      - name: Test with coverage (12.0.0)
+        run: >
+          dotnet test
+          src/Jellyfin.Plugin.HomeScreenSections.Tests/Jellyfin.Plugin.HomeScreenSections.Tests.csproj
+          -c Release
+          -p:JellyfinVersion=12.0.0
+          --verbosity normal
+          --collect:"XPlat Code Coverage"
+          --results-directory ./TestResults/12.0.0
+
+      # Fails the build when line coverage drops below 80% for either flavor.
       - name: Coverage gate
         shell: pwsh
         run: |
-          $report = Get-ChildItem ./TestResults -Recurse -Filter coverage.cobertura.xml |
-            Sort-Object LastWriteTime -Descending |
-            Select-Object -First 1
-          if (-not $report) { throw 'No coverage report was produced.' }
+          $reports = Get-ChildItem ./TestResults -Recurse -Filter coverage.cobertura.xml
+          if (-not $reports) { throw 'No coverage report was produced.' }
 
-          [xml]$coverage = Get-Content $report.FullName
-          $lineRate = [double]$coverage.coverage.'line-rate'
-          $branchRate = [double]$coverage.coverage.'branch-rate'
-          Write-Host ("Line coverage:   {0:N2}% ({1}/{2} lines)" -f ($lineRate * 100), $coverage.coverage.'lines-covered', $coverage.coverage.'lines-valid')
-          Write-Host ("Branch coverage: {0:N2}%" -f ($branchRate * 100))
+          foreach ($report in $reports) {
+            [xml]$coverage = Get-Content $report.FullName
+            $lineRate = [double]$coverage.coverage.'line-rate'
+            $branchRate = [double]$coverage.coverage.'branch-rate'
+            Write-Host ("Report: {0}" -f $report.FullName)
+            Write-Host ("Line coverage:   {0:N2}% ({1}/{2} lines)" -f ($lineRate * 100), $coverage.coverage.'lines-covered', $coverage.coverage.'lines-valid')
+            Write-Host ("Branch coverage: {0:N2}%" -f ($branchRate * 100))
 
-          if ($lineRate -lt 0.80) {
-            throw ("Line coverage {0:N2}% is below the required 80% threshold." -f ($lineRate * 100))
+            if ($lineRate -lt 0.80) {
+              throw ("Line coverage {0:N2}% in {1} is below the required 80% threshold." -f ($lineRate * 100), $report.FullName)
+            }
           }
 
       - name: Upload coverage report

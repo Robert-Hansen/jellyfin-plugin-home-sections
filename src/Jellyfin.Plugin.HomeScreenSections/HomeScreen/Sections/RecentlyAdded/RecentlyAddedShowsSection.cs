@@ -1,5 +1,7 @@
 using Jellyfin.Plugin.HomeScreenSections.Configuration;
+using Jellyfin.Plugin.HomeScreenSections.Helpers;
 using Jellyfin.Plugin.HomeScreenSections.JellyfinVersionSpecific;
+using Jellyfin.Plugin.HomeScreenSections.Model.Dto;
 using Jellyfin.Plugin.HomeScreenSections.Services;
 using MediaBrowser.Controller.Dto;
 using MediaBrowser.Controller.Entities;
@@ -46,7 +48,52 @@ namespace Jellyfin.Plugin.HomeScreenSections.HomeScreen.Sections.RecentlyAdded
             _logger = logger;
         }
 
+        protected override IEnumerable<PluginConfigurationOption> GetPluginConfigurationOptionsInternal()
+        {
+            yield return PluginConfigurationHelper.CreateDropdown(
+                "itemType",
+                "Item Type",
+                "What type of item do you want to display?",
+                new Dictionary<string, string>(StringComparer.Ordinal)
+                {
+                    { "shows", "Shows" },
+                    { "episodes", "Episodes" },
+                },
+                "AdminRecentlyAddedShowsItemTypeDropdown",
+                "shows",
+                true
+            );
+        }
+
         protected override IEnumerable<BaseItem> GetItems(
+            User? user,
+            DtoOptions dtoOptions,
+            VirtualFolderInfo[] folders,
+            bool? isPlayed,
+            HomeScreenSectionPayload payload,
+            Folder? folderOverride = null
+        )
+        {
+            string itemType = HomeScreenSectionPayload.GetEffectiveStringConfig(
+                Section ?? string.Empty,
+                "itemType",
+                "shows"
+            );
+
+            if (string.Equals(itemType, "shows", StringComparison.Ordinal))
+            {
+                return GetShowItems(user, dtoOptions, folders, isPlayed);
+            }
+
+            if (string.Equals(itemType, "episodes", StringComparison.Ordinal))
+            {
+                return GetEpisodeItems(user, dtoOptions, folders, isPlayed);
+            }
+
+            return Enumerable.Empty<BaseItem>();
+        }
+
+        private IEnumerable<BaseItem> GetShowItems(
             User? user,
             DtoOptions dtoOptions,
             VirtualFolderInfo[] folders,
@@ -84,6 +131,44 @@ namespace Jellyfin.Plugin.HomeScreenSections.HomeScreen.Sections.RecentlyAdded
 
             // Materialize to prevent re-execution, then sort by latest episode date
             return candidateShows.ToArray().OrderByDescending(x => GetSortDateForItem(x, user, dtoOptions)).Take(16);
+        }
+
+        private IEnumerable<BaseItem> GetEpisodeItems(
+            User? user,
+            DtoOptions dtoOptions,
+            VirtualFolderInfo[] folders,
+            bool? isPlayed
+        )
+        {
+            return folders
+                .SelectMany(x =>
+                {
+                    var item = _libraryManager.GetParentItem(Guid.Parse(x.ItemId), user?.Id);
+
+                    if (item is not Folder folder)
+                    {
+                        folder = _libraryManager.GetUserRootFolder();
+                    }
+
+                    return folder
+                        .GetItems(
+                            new InternalItemsQuery(user)
+                            {
+                                IncludeItemTypes = new[] { BaseItemKind.Episode },
+                                DtoOptions = dtoOptions,
+                                IsPlayed = isPlayed,
+                                OrderBy = [(ItemSortBy.DateCreated, SortOrder.Descending)],
+                                Limit = 16,
+                                IsMissing = false,
+                                Recursive = true,
+                                ParentId = folder.Id,
+                            }
+                        )
+                        .Items;
+                })
+                .DistinctBy(x => x.Id)
+                .OrderByDescending(x => GetSortDateForItem(x, user, dtoOptions))
+                .Take(16);
         }
 
         protected override DateTime GetSortDateForItem(BaseItem item, User? user, DtoOptions dtoOptions)

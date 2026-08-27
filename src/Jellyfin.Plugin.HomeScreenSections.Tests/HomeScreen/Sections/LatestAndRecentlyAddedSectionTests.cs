@@ -38,6 +38,12 @@ public class LatestAndRecentlyAddedSectionTests : IDisposable
             Path.Combine(Path.GetTempPath(), "hss-section-tests", Guid.NewGuid().ToString("N"))
         );
         _serviceProvider = new TestServiceProvider(_paths);
+
+        // v12's FilterToUserPermitted/IsMixedFolder consult GetItemsResult for collection
+        // folders; an empty result keeps the folder's own ItemId and skips mixed-folder logic.
+        _libraryManager
+            .Setup(manager => manager.GetItemsResult(It.IsAny<InternalItemsQuery>()))
+            .Returns(new QueryResult<BaseItem>([]));
     }
 
     public void Dispose()

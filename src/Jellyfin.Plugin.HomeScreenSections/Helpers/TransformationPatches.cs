@@ -30,17 +30,21 @@ namespace Jellyfin.Plugin.HomeScreenSections.Helpers
             // replace `",loadSections:` with itself followed by our function followed by `",originalLoadSections:`
             string[] parts = content.Contents!.Split(",loadSections:", StringSplitOptions.RemoveEmptyEntries);
             string thisVariableName = s_variableFind.Matches(parts[0]).Last().Groups["name"].Value;
-            string replacementText = s_loadSectionsTemplate
-                .Value.Replace("{{this_hook}}", thisVariableName)
-                .Replace("{{layoutmanager_hook}}", "n"); // NOTE: lookup the first "assigned" variable after `var`
+            string replacementText = s_loadSectionsTemplate.Value.Replace("{{this_hook}}", thisVariableName);
 
-            if (JellyfinVersionAttribute.GetVersion()?.StartsWith("10.10.7", StringComparison.Ordinal) ?? false)
+            if (JellyfinVersionAttribute.GetVersion()?.StartsWith("10.11", StringComparison.Ordinal) ?? false)
             {
-                replacementText = replacementText.Replace("{{cardbuilder_hook}}", "h");
+                replacementText = replacementText.Replace("{{cardbuilder_hook}}", "u.default");
+                replacementText = replacementText.Replace("{{appRouterParent_hook}}", "p");
+                replacementText = replacementText.Replace("{{shapebuilder_hook}}", "y");
+                replacementText = replacementText.Replace("{{layoutmanager_hook}}", "n"); // NOTE: lookup the first "assigned" variable after `var`
             }
-            else if (JellyfinVersionAttribute.GetVersion()?.StartsWith("10.11", StringComparison.Ordinal) ?? false)
+            else if (JellyfinVersionAttribute.GetVersion()?.StartsWith("12.0", StringComparison.Ordinal) ?? false)
             {
-                replacementText = replacementText.Replace("{{cardbuilder_hook}}", "u");
+                replacementText = replacementText.Replace("{{cardbuilder_hook}}", "p.Ay");
+                replacementText = replacementText.Replace("{{appRouterParent_hook}}", "T");
+                replacementText = replacementText.Replace("{{shapebuilder_hook}}", "I");
+                replacementText = replacementText.Replace("{{layoutmanager_hook}}", "i"); // NOTE: lookup the first "assigned" variable after `var`
             }
 
             string regex = content.Contents.Replace(

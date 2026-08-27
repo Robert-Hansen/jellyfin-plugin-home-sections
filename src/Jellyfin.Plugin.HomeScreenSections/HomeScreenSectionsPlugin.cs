@@ -1,4 +1,4 @@
-using System.Reflection;
+﻿using System.Reflection;
 using System.Runtime.Loader;
 using Jellyfin.Plugin.HomeScreenSections.Configuration;
 using Jellyfin.Plugin.HomeScreenSections.Library;
@@ -28,6 +28,8 @@ namespace Jellyfin.Plugin.HomeScreenSections
         public static HomeScreenSectionsPlugin Instance { get; private set; } = null!;
 
         internal IServiceProvider ServiceProvider { get; set; }
+
+        internal Dictionary<string, bool> CollectionFolderMixedStatus { get; set; } = new(StringComparer.Ordinal);
 
         public HomeScreenSectionsPlugin(
             IApplicationPaths applicationPaths,

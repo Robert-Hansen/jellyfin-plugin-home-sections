@@ -6,7 +6,7 @@
 #
 # Examples:
 #   ./build-release.sh 2.5.13.0 10.11.11
-#   ./build-release.sh 2.5.13.0 10.10.7,10.11.5,10.11.11
+#   ./build-release.sh 2.5.13.0 10.11.5,10.11.11,12.0.0
 #   ./build-release.sh 2.5.13.0 10.11.11 ./dist
 
 set -euo pipefail
@@ -65,8 +65,8 @@ for JF in "${JF_VERSIONS[@]}"; do
   echo ""
   echo "=== Building for Jellyfin ${JF} ==="
 
-  if [[ "$JF" == 10.10.* ]]; then
-    TFM="net8.0"
+  if [[ "$JF" == 12.* ]]; then
+    TFM="net10.0"
   else
     TFM="net9.0"
   fi

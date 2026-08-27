@@ -1,4 +1,4 @@
-using Jellyfin.Plugin.HomeScreenSections.Configuration;
+﻿using Jellyfin.Plugin.HomeScreenSections.Configuration;
 using Jellyfin.Plugin.HomeScreenSections.Library;
 using MediaBrowser.Controller.Dto;
 using MediaBrowser.Model.Entities;
@@ -34,6 +34,7 @@ internal static class SectionDtoHelper
             OriginalPayload = section.OriginalPayload,
             ViewMode = viewMode,
             AllowHideWatched = allowHideWatched,
+            PluginConfigurationOptions = section.GetPluginConfigurationOptions().ToArray(),
         };
     }
 

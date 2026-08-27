@@ -46,6 +46,15 @@ public sealed class FakeCollectionManager : ICollectionManager
         return items;
     }
 
+    // Added to ICollectionManager in Jellyfin 12; not an interface member on 10.11, where this
+    // is simply an unused public method.
+    public IEnumerable<BoxSet> GetCollectionsContainingItem(User user, Guid itemId)
+    {
+        return _collections.Where(collection =>
+            collection.GetChildren(user, includeLinkedChildren: true, null).Any(child => child.Id.Equals(itemId))
+        );
+    }
+
     public Task<Folder?> GetCollectionsFolder(bool createIfNeeded)
     {
         return Task.FromResult<Folder?>(null);

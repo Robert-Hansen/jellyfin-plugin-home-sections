@@ -17,6 +17,8 @@ namespace Jellyfin.Plugin.HomeScreenSections.HomeScreen.Sections.Latest
     {
         public override string? Section => "LatestShows";
 
+        public override string? Route => "tvshows";
+
         public override string? DisplayText { get; set; } = "Latest Shows";
 
         private readonly ITVSeriesManager _tvSeriesManager;

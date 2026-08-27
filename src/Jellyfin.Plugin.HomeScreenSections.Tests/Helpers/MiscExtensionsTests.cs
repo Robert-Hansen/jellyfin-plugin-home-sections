@@ -6,12 +6,22 @@ using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.Movies;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Model.Entities;
+using MediaBrowser.Model.Querying;
 using Moq;
 
 namespace Jellyfin.Plugin.HomeScreenSections.Tests.Helpers;
 
 public class MiscExtensionsTests
 {
+    private static void SetupEmptyCollectionFolders(Mock<ILibraryManager> libraryManager)
+    {
+        // v12's FilterToUserPermitted looks up CollectionFolder items first; an empty result
+        // means no ItemId backfilling happens and the folder's own ItemId is used as-is.
+        libraryManager
+            .Setup(manager => manager.GetItemsResult(It.IsAny<InternalItemsQuery>()))
+            .Returns(new QueryResult<BaseItem>([]));
+    }
+
     [Fact]
     public void GetCollections_invokes_non_public_implementation()
     {
@@ -45,6 +55,7 @@ public class MiscExtensionsTests
         Movie accessibleItem = new Movie { Name = "Accessible" };
 
         Mock<ILibraryManager> libraryManager = new();
+        SetupEmptyCollectionFolders(libraryManager);
         libraryManager
             .Setup(manager => manager.GetItemList(It.IsAny<InternalItemsQuery>()))
             .Returns(
@@ -85,6 +96,7 @@ public class MiscExtensionsTests
         Movie accessibleItem = new Movie { Name = "Accessible" };
 
         Mock<ILibraryManager> libraryManager = new();
+        SetupEmptyCollectionFolders(libraryManager);
         libraryManager
             .Setup(manager => manager.GetItemList(It.IsAny<InternalItemsQuery>()))
             .Returns(
@@ -127,6 +139,7 @@ public class MiscExtensionsTests
     {
         // The LatestItemExcludes branch also parses ItemId; null entries must not throw.
         Mock<ILibraryManager> libraryManager = new();
+        SetupEmptyCollectionFolders(libraryManager);
         libraryManager.Setup(manager => manager.GetItemList(It.IsAny<InternalItemsQuery>())).Returns([]);
 
         VirtualFolderInfo[] folders =
@@ -152,6 +165,7 @@ public class MiscExtensionsTests
         Movie accessibleItem = new Movie { Name = "Accessible" };
 
         Mock<ILibraryManager> libraryManager = new();
+        SetupEmptyCollectionFolders(libraryManager);
         libraryManager
             .Setup(manager => manager.GetItemList(It.IsAny<InternalItemsQuery>()))
             .Returns(

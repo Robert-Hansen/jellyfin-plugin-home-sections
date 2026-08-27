@@ -26,6 +26,15 @@ public class GenreSectionTests
     private readonly Mock<IDtoService> _dtoService = new();
     private readonly Mock<IUserViewManager> _userViewManager = new();
 
+    public GenreSectionTests()
+    {
+        // v12's FilterToUserPermitted consults GetItemsResult for collection folders; an empty
+        // result keeps the folder's own ItemId.
+        _libraryManager
+            .Setup(manager => manager.GetItemsResult(It.IsAny<InternalItemsQuery>()))
+            .Returns(new QueryResult<BaseItem>([]));
+    }
+
     private GenreSection MakeSection()
     {
         return new GenreSection(
@@ -46,7 +55,8 @@ public class GenreSectionTests
         Assert.Equal("Genre", section.Section);
         Assert.Equal("Genre", section.DisplayText);
         Assert.Equal(5, section.Limit);
-        Assert.Null(section.Route);
+        // v12 links the section title to the genre item via OriginalPayload.
+        Assert.Equal("originalpayload", section.Route);
     }
 
     [Fact]

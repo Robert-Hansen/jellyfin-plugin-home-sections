@@ -1,4 +1,4 @@
-using Jellyfin.Plugin.HomeScreenSections.Helpers;
+﻿using Jellyfin.Plugin.HomeScreenSections.Helpers;
 using Jellyfin.Plugin.HomeScreenSections.Library;
 using Microsoft.Extensions.Logging;
 using Newtonsoft.Json.Linq;
@@ -181,7 +181,15 @@ namespace Jellyfin.Plugin.HomeScreenSections.Services
 
         public void UpdateTranslationPack(string language, JObject translationPack)
         {
-            _translationPacks[language] = translationPack;
+            if (_translationPacks.TryAdd(language, translationPack))
+            {
+                return;
+            }
+
+            foreach (KeyValuePair<string, JToken?> keyValue in translationPack)
+            {
+                _translationPacks[language][keyValue.Key] = keyValue.Value;
+            }
         }
 
         public IDictionary<string, string>? GetTranslationPack(string language)

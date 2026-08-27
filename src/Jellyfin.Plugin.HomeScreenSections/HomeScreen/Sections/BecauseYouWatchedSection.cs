@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using Jellyfin.Extensions;
 using Jellyfin.Plugin.HomeScreenSections.Configuration;
 using Jellyfin.Plugin.HomeScreenSections.Helpers;
@@ -38,10 +38,15 @@ namespace Jellyfin.Plugin.HomeScreenSections.HomeScreen.Sections
 
         private IUserDataManager UserDataManager { get; set; }
         private IUserManager UserManager { get; set; }
-        private ILibraryManager LibraryManager { get; set; }
+
+        // internal so the version-specific helper (JellyfinVersionSpecific/10.11/BecauseYouWatchedHelper) can query folders.
+        internal ILibraryManager LibraryManager { get; set; }
         private IDtoService DtoService { get; set; }
         private ICollectionManager CollectionManager { get; set; }
         private CollectionManagerProxy CollectionManagerProxy { get; set; }
+
+        // internal so the version-specific helper (JellyfinVersionSpecific/12.0/BecauseYouWatchedHelper) can resolve services.
+        internal IServiceProvider ServiceProvider { get; set; }
 
         public BecauseYouWatchedSection(
             IUserDataManager userDataManager,
@@ -49,7 +54,8 @@ namespace Jellyfin.Plugin.HomeScreenSections.HomeScreen.Sections
             ILibraryManager libraryManager,
             IDtoService dtoService,
             ICollectionManager collectionManager,
-            CollectionManagerProxy collectionProxy
+            CollectionManagerProxy collectionProxy,
+            IServiceProvider serviceProvider
         )
         {
             UserDataManager = userDataManager;
@@ -58,6 +64,7 @@ namespace Jellyfin.Plugin.HomeScreenSections.HomeScreen.Sections
             DtoService = dtoService;
             CollectionManager = collectionManager;
             CollectionManagerProxy = collectionProxy;
+            ServiceProvider = serviceProvider;
         }
 
         public IEnumerable<IHomeScreenSection> CreateInstances(Guid? userId, int instanceCount)
@@ -76,7 +83,8 @@ namespace Jellyfin.Plugin.HomeScreenSections.HomeScreen.Sections
                     LibraryManager,
                     DtoService,
                     CollectionManager,
-                    CollectionManagerProxy
+                    CollectionManagerProxy,
+                    ServiceProvider
                 )
                 {
                     AdditionalData = picked.Id.ToString(),
@@ -133,6 +141,7 @@ namespace Jellyfin.Plugin.HomeScreenSections.HomeScreen.Sections
                 OriginalPayload = OriginalPayload,
                 ViewMode = SectionViewMode.Landscape,
                 AllowHideWatched = true,
+                PluginConfigurationOptions = (this as IHomeScreenSection).GetPluginConfigurationOptions().ToArray(),
             };
         }
 

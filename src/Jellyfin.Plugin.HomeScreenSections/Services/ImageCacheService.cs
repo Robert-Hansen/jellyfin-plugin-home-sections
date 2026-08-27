@@ -169,6 +169,10 @@ namespace Jellyfin.Plugin.HomeScreenSections.Services
 
         private string SaveImageToDisk(string cacheKey, byte[] imageData, string contentType)
         {
+            // Use DirectoryInfo so that it will recursively create directories if needed
+            DirectoryInfo dirInfo = Directory.CreateDirectory(_cacheDirectory);
+            dirInfo.Create();
+
             string extension = GetExtensionFromContentType(contentType);
             string filePath = Path.Combine(_cacheDirectory, $"{cacheKey}{extension}");
             File.WriteAllBytes(filePath, imageData);

@@ -1,6 +1,8 @@
 using Jellyfin.Plugin.HomeScreenSections.Services;
 using Jellyfin.Plugin.HomeScreenSections.Tests.Support;
 using MediaBrowser.Controller;
+using MediaBrowser.Controller.Entities;
+using MediaBrowser.Controller.Library;
 using MediaBrowser.Model.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
@@ -15,6 +17,13 @@ public class ScheduledTasksTests
     public ScheduledTasksTests(PluginFixture fixture)
     {
         _fixture = fixture;
+    }
+
+    private static Mock<ILibraryManager> MakeLibraryManagerMock()
+    {
+        Mock<ILibraryManager> libraryManager = new();
+        libraryManager.Setup(x => x.GetVirtualFolders()).Returns([]);
+        return libraryManager;
     }
 
     [Fact]
@@ -33,6 +42,7 @@ public class ScheduledTasksTests
         StartupService task = new StartupService(
             new Mock<IServerApplicationHost>().Object,
             _fixture.Paths,
+            MakeLibraryManagerMock().Object,
             NullLogger<HomeScreenSectionsPlugin>.Instance
         );
 
@@ -52,6 +62,7 @@ public class ScheduledTasksTests
         StartupService task = new StartupService(
             new Mock<IServerApplicationHost>().Object,
             _fixture.Paths,
+            MakeLibraryManagerMock().Object,
             NullLogger<HomeScreenSectionsPlugin>.Instance
         );
 

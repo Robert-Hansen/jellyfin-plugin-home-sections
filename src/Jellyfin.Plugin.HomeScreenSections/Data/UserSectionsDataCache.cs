@@ -30,6 +30,11 @@ namespace Jellyfin.Plugin.HomeScreenSections.Data
                 }
             }
         }
+
+        public ConcurrentDictionary<Guid, Guid> PageHashOwnerIds { get; set; } = new ConcurrentDictionary<Guid, Guid>();
+
+        public ConcurrentDictionary<Guid, DateTime> PageHashExpiry { get; set; } =
+            new ConcurrentDictionary<Guid, DateTime>();
     }
 
     public class UserSectionsData

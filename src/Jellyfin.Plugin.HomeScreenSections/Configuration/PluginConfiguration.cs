@@ -1,4 +1,6 @@
-﻿using MediaBrowser.Model.Plugins;
+﻿using System.Globalization;
+using System.Xml.Serialization;
+using MediaBrowser.Model.Plugins;
 
 namespace Jellyfin.Plugin.HomeScreenSections.Configuration
 {
@@ -102,6 +104,55 @@ namespace Jellyfin.Plugin.HomeScreenSections.Configuration
         public SectionViewMode ViewMode { get; set; } = SectionViewMode.Landscape;
 
         public bool HideWatchedItems { get; set; }
+
+        [XmlArray("PluginConfigurations")]
+        [XmlArrayItem("Entry")]
+        public PluginConfigurationEntry[] PluginConfigurations { get; set; } = Array.Empty<PluginConfigurationEntry>();
+
+        public T? GetAdminConfig<T>(string key, T? defaultValue = default)
+        {
+            PluginConfigurationEntry? entry = PluginConfigurations.FirstOrDefault(x =>
+                string.Equals(x.Key, key, StringComparison.Ordinal)
+            );
+            if (entry?.Value == null)
+            {
+                return defaultValue;
+            }
+
+            try
+            {
+                T? result = entry.Type.ToLowerInvariant() switch
+                {
+                    "boolean" or "bool" or "checkbox" => (T)(object)bool.Parse(entry.Value),
+                    "integer" or "int32" or "int" => (T)(object)int.Parse(entry.Value, CultureInfo.InvariantCulture),
+                    "double" or "number" or "numberbox" => (T)
+                        (object)double.Parse(entry.Value, CultureInfo.InvariantCulture),
+                    "decimal" => (T)(object)decimal.Parse(entry.Value, CultureInfo.InvariantCulture),
+                    "string" => (T)(object)entry.Value,
+                    _ => ConvertValue<T>(entry.Value, defaultValue),
+                };
+
+                return result;
+            }
+            catch (Exception ex)
+                when (ex is FormatException or InvalidCastException or OverflowException or ArgumentNullException)
+            {
+                return defaultValue;
+            }
+        }
+
+        private static T? ConvertValue<T>(string value, T? defaultValue)
+        {
+            try
+            {
+                return (T?)Convert.ChangeType(value, typeof(T), CultureInfo.InvariantCulture);
+            }
+            catch (Exception ex)
+                when (ex is FormatException or InvalidCastException or OverflowException or ArgumentNullException)
+            {
+                return defaultValue;
+            }
+        }
     }
 
     public class ArrConfig

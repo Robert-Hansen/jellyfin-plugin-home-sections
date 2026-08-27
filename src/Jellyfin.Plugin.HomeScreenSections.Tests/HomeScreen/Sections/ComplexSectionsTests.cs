@@ -50,7 +50,30 @@ public class ComplexSectionsTests
 
         _libraryManager.Setup(manager => manager.GetItemList(It.IsAny<InternalItemsQuery>())).Returns([]);
 
+        // v12's FilterToUserPermitted/IsMixedFolder consult GetItemsResult for collection
+        // folders; an empty result keeps the folder's own ItemId and skips mixed-folder logic.
+        _libraryManager
+            .Setup(manager => manager.GetItemsResult(It.IsAny<InternalItemsQuery>()))
+            .Returns(new QueryResult<BaseItem>([]));
+
         TestDtos.StubPassthrough(_dtoService);
+    }
+
+    /// <summary>
+    /// GetPeopleItems returns List{Person} on 10.11 but QueryResult{BaseItem} on 12.x, so the
+    /// stub needs version-specific construction.
+    /// </summary>
+    private void SetupPeopleItems(params Person[] people)
+    {
+#if JELLYFIN_V12
+        _libraryManager
+            .Setup(manager => manager.GetPeopleItems(It.IsAny<InternalPeopleQuery>()))
+            .Returns(new QueryResult<BaseItem>(people.Cast<BaseItem>().ToArray()));
+#else
+        _libraryManager
+            .Setup(manager => manager.GetPeopleItems(It.IsAny<InternalPeopleQuery>()))
+            .Returns(new List<Person>(people));
+#endif
     }
 
     [Fact]
@@ -158,7 +181,7 @@ public class ComplexSectionsTests
         Guid folderId = Guid.NewGuid();
         Person director = new Person { Id = Guid.NewGuid(), Name = "Ava Director" };
 
-        _libraryManager.Setup(manager => manager.GetPeopleItems(It.IsAny<InternalPeopleQuery>())).Returns([director]);
+        SetupPeopleItems(director);
         _libraryManager
             .Setup(manager => manager.GetVirtualFolders())
             .Returns([
@@ -207,7 +230,7 @@ public class ComplexSectionsTests
         Guid folderId = Guid.NewGuid();
         Person director = new Person { Id = Guid.NewGuid(), Name = "One Hit" };
 
-        _libraryManager.Setup(manager => manager.GetPeopleItems(It.IsAny<InternalPeopleQuery>())).Returns([director]);
+        SetupPeopleItems(director);
         _libraryManager
             .Setup(manager => manager.GetVirtualFolders())
             .Returns([
@@ -369,7 +392,8 @@ public class ComplexSectionsTests
             _libraryManager.Object,
             _dtoService.Object,
             collectionManager ?? _collectionManager.Object,
-            new CollectionManagerProxy(collectionManager ?? _collectionManager.Object)
+            new CollectionManagerProxy(collectionManager ?? _collectionManager.Object),
+            _serviceProvider
         );
     }
 
