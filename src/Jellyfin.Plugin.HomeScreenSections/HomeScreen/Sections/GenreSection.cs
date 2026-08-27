@@ -225,7 +225,7 @@ public class GenreSection : IHomeScreenSection
                 break;
             }
 
-            string? selectedGenre = SelectGenreByWeight(userGenreScores, availableGenres, rnd);
+            string? selectedGenre = SelectGenreByWeight(availableGenres, rnd);
             if (selectedGenre != null)
             {
                 pickedGenres.Add(selectedGenre);
@@ -234,11 +234,7 @@ public class GenreSection : IHomeScreenSection
         }
     }
 
-    private static string? SelectGenreByWeight(
-        (string Genre, int Score)[] userGenreScores,
-        (string Genre, int Score)[] availableGenres,
-        Random rnd
-    )
+    private static string? SelectGenreByWeight((string Genre, int Score)[] availableGenres, Random rnd)
     {
         string? selectedGenre = null;
         int totalScore = availableGenres.Sum(x => x.Score);
@@ -250,13 +246,13 @@ public class GenreSection : IHomeScreenSection
         }
         else
         {
-            randomScore = rnd.Next(0, userGenreScores.Length);
-            selectedGenre = userGenreScores[randomScore].Genre;
+            randomScore = rnd.Next(0, availableGenres.Length);
+            selectedGenre = availableGenres[randomScore].Genre;
         }
 
         if (totalScore > 0)
         {
-            foreach ((string Genre, int Score) userGenre in userGenreScores)
+            foreach ((string Genre, int Score) userGenre in availableGenres)
             {
                 randomScore -= userGenre.Score;
 
@@ -269,7 +265,7 @@ public class GenreSection : IHomeScreenSection
 
             if (selectedGenre == null)
             {
-                selectedGenre = userGenreScores.Last().Genre;
+                selectedGenre = availableGenres.Last().Genre;
             }
         }
 
