@@ -167,10 +167,9 @@ public class GenreSectionTests
     [Fact]
     public void SelectGenreByWeight_returns_the_only_scored_genre()
     {
-        (string Genre, int Score)[] scores = [("Action", 100)];
         (string Genre, int Score)[] available = [("Action", 100)];
 
-        string? selected = (string?)InvokeGenreStatic("SelectGenreByWeight", scores, available, new Random(1));
+        string? selected = (string?)InvokeGenreStatic("SelectGenreByWeight", available, new Random(1));
 
         Assert.Equal("Action", selected);
     }
@@ -178,10 +177,9 @@ public class GenreSectionTests
     [Fact]
     public void SelectGenreByWeight_falls_back_to_uniform_pick_when_all_scores_zero()
     {
-        (string Genre, int Score)[] scores = [("A", 0), ("B", 0)];
         (string Genre, int Score)[] available = [("A", 0), ("B", 0)];
 
-        string? selected = (string?)InvokeGenreStatic("SelectGenreByWeight", scores, available, new Random(42));
+        string? selected = (string?)InvokeGenreStatic("SelectGenreByWeight", available, new Random(42));
 
         Assert.Contains(selected, s_twoGenres, StringComparer.Ordinal);
     }
@@ -193,9 +191,8 @@ public class GenreSectionTests
 
         List<string> picked = InvokePickWeightedGenres(scores, 2);
 
-        // The picker is seeded from the clock and may repeat genres, so assert the stable
-        // invariants: at least one pick, never more than requested, and only known genres.
-        Assert.InRange(picked.Count, 1, 2);
+        Assert.Equal(2, picked.Count);
+        Assert.Equal(2, picked.Distinct(StringComparer.Ordinal).Count());
         Assert.All(picked, g => Assert.Contains(g, s_threeGenres, StringComparer.Ordinal));
     }
 
@@ -206,8 +203,43 @@ public class GenreSectionTests
 
         List<string> picked = InvokePickWeightedGenres(scores, 5);
 
-        Assert.InRange(picked.Count, 1, 5);
+        Assert.Equal(2, picked.Count);
+        Assert.Equal(2, picked.Distinct(StringComparer.Ordinal).Count());
         Assert.All(picked, g => Assert.Contains(g, s_twoGenres, StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void PickWeightedGenres_never_returns_duplicate_genres()
+    {
+        // Mirrors the reported issue: with Min=4 a heavily weighted genre could be
+        // returned several times, leaving fewer distinct genre sections than configured.
+        (string Genre, int Score)[] scores =
+        [
+            ("Comedy", 1000),
+            ("Crime", 10),
+            ("Action", 10),
+            ("Drama", 10),
+            ("Horror", 10),
+        ];
+
+        for (int run = 0; run < 100; run++)
+        {
+            List<string> picked = InvokePickWeightedGenres(scores, 4);
+
+            Assert.Equal(4, picked.Count);
+            Assert.Equal(4, picked.Distinct(StringComparer.Ordinal).Count());
+        }
+    }
+
+    [Fact]
+    public void PickWeightedGenres_caps_instances_at_distinct_genre_count()
+    {
+        (string Genre, int Score)[] scores = [("A", 5), ("B", 5)];
+
+        List<string> picked = InvokePickWeightedGenres(scores, 5);
+
+        Assert.Equal(2, picked.Count);
+        Assert.Equal(2, picked.Distinct(StringComparer.Ordinal).Count());
     }
 
     private static readonly string[] s_twoGenres = ["A", "B"];
