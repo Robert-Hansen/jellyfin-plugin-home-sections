@@ -1,0 +1,79 @@
+# yaml-language-server: $schema=https://coderabbit.ai/schema/latest.json
+# CodeRabbit configuration for this Jellyfin server plugin.
+# Formatting is owned by CSharpier (CI auto-formats PRs) and compiler
+# warnings are already errors via analyzers, so reviews should focus on
+# logic, architecture, and the fork's conventions — not style.
+language: "en-US"
+early_access: false
+reviews:
+  profile: "chill"
+  request_changes_workflow: false
+  high_level_summary: true
+  poem: false
+  review_status: true
+  collapse_walkthrough: false
+  auto_review:
+    enabled: true
+    drafts: false
+  path_filters:
+    - "!dist/**"
+    - "!TestResults/**"
+    - "!node_modules/**"
+    - "!screenshots/**"
+    - "!manifest.json"
+    - "!src/Jellyfin.Plugin.HomeScreenSections/_Localization/**"
+  path_instructions:
+    - path: "**/*.cs"
+      instructions: |
+        C# Jellyfin server plugin. Do NOT comment on formatting or brace
+        style (CSharpier owns formatting and CI auto-formats PRs) or on
+        issues the analyzers already enforce as build errors (Meziantou +
+        NetAnalyzers with TreatWarningsAsErrors). Focus on logic and
+        correctness. Fork conventions to uphold:
+          - Allman braces, explicit types, _camelCase private fields (no m_ prefix)
+          - string.Equals(..., StringComparison.Ordinal) instead of == for strings
+          - StringComparer.Ordinal when constructing dictionaries over strings
+          - catch blocks use `catch (Exception ex) when (ex is ...)` filters, never bare catch
+          - Logging goes through the PluginLog LoggerMessage source generators (Services/PluginLog.cs), never direct _logger.LogXxx calls
+          - Prefer IReadOnlyDictionary/IReadOnlyList in public signatures
+          - Write NOTE: comments, never TODO:
+    - path: "src/Jellyfin.Plugin.HomeScreenSections/JellyfinVersionSpecific/**"
+      instructions: |
+        Version shims compiled exclusively per JellyfinVersion (10.11 -> net9.0,
+        12.x -> net10.0). Any change here must be mirrored across the 10.11 and
+        12.0 folders unless it is genuinely version-specific, and both flavors
+        must still compile and pass tests.
+    - path: "src/Jellyfin.Plugin.HomeScreenSections.Tests/**"
+      instructions: |
+        xUnit + Moq tests that must pass for BOTH Jellyfin versions
+        (-p:JellyfinVersion=10.11.11 and 12.0.0). Moq loose mocks return null,
+        so v12-era code needs explicit stubs for ILibraryManager.GetItemsResult
+        and IDtoService.GetBaseItemDtos (see TestDtos.StubGetBaseItemDtos and
+        the SetupEmptyCollectionFolders pattern). Tests touching
+        HomeScreenSectionsPlugin.Instance belong to the "Plugin Instance"
+        xUnit collection.
+    - path: "**/loadSections.js"
+      instructions: |
+        Web-client injection script patched into Jellyfin's minified UI. Hook
+        identifiers (e.g. p.Ay/T/I/i) are minified names from a specific web
+        client build — do not suggest renaming, modernizing, or replacing them
+        with nicer APIs; they must match the shipped client exactly.
+    - path: "**/config.html"
+      instructions: |
+        Plugin admin UI. The JS only consumes option.Type/Name/Key/
+        TranslationKey/DropdownOptions/DefaultValue from
+        GetPluginConfigurationOptions(); keep those property names stable.
+    - path: ".github/workflows/**"
+      instructions: |
+        CI must keep both Jellyfin flavors in the matrix (10.11.11 and 12.0.0;
+        10.11.x builds on net9.0, 12.x on net10.0) and preserve the 80% line
+        coverage gate across all coverage reports.
+  tools:
+    markdownlint:
+      enabled: true
+    yamllint:
+      enabled: true
+    shellcheck:
+      enabled: true
+chat:
+  auto_reply: true
