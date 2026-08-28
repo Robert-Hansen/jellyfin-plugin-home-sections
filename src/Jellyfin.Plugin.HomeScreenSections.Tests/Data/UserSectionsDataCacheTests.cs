@@ -69,6 +69,25 @@ public class UserSectionsDataCacheTests
     }
 
     [Fact]
+    public void Clear_also_removes_page_hash_metadata()
+    {
+        UserSectionsDataCache cache = new UserSectionsDataCache();
+        Guid pageA = Guid.NewGuid();
+        Guid pageB = Guid.NewGuid();
+        cache.Cache[pageA] = MakeData(Guid.NewGuid());
+        cache.Cache[pageB] = MakeData(Guid.NewGuid());
+        cache.PageHashOwnerIds[pageA] = Guid.NewGuid();
+        cache.PageHashOwnerIds[pageB] = Guid.NewGuid();
+        cache.PageHashExpiry[pageA] = DateTime.UtcNow.AddHours(1);
+        cache.PageHashExpiry[pageB] = DateTime.UtcNow.AddHours(1);
+
+        cache.Clear();
+
+        Assert.Empty(cache.PageHashOwnerIds);
+        Assert.Empty(cache.PageHashExpiry);
+    }
+
+    [Fact]
     public void ClearForUser_removes_only_that_users_pages()
     {
         UserSectionsDataCache cache = new UserSectionsDataCache();
@@ -87,6 +106,29 @@ public class UserSectionsDataCacheTests
         Assert.True(cache.Cache.ContainsKey(pageB1));
         Assert.False(cache.Cache.ContainsKey(pageA1));
         Assert.False(cache.Cache.ContainsKey(pageA2));
+    }
+
+    [Fact]
+    public void ClearForUser_also_removes_that_users_page_hash_metadata()
+    {
+        UserSectionsDataCache cache = new UserSectionsDataCache();
+        Guid userA = Guid.NewGuid();
+        Guid userB = Guid.NewGuid();
+        Guid pageA = Guid.NewGuid();
+        Guid pageB = Guid.NewGuid();
+        cache.Cache[pageA] = MakeData(userA);
+        cache.Cache[pageB] = MakeData(userB);
+        cache.PageHashOwnerIds[pageA] = userA;
+        cache.PageHashOwnerIds[pageB] = userB;
+        cache.PageHashExpiry[pageA] = DateTime.UtcNow.AddHours(1);
+        cache.PageHashExpiry[pageB] = DateTime.UtcNow.AddHours(1);
+
+        cache.ClearForUser(userA);
+
+        Assert.False(cache.PageHashOwnerIds.ContainsKey(pageA));
+        Assert.False(cache.PageHashExpiry.ContainsKey(pageA));
+        Assert.True(cache.PageHashOwnerIds.ContainsKey(pageB));
+        Assert.True(cache.PageHashExpiry.ContainsKey(pageB));
     }
 
     [Fact]

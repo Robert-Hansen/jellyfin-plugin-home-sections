@@ -41,19 +41,10 @@ public class QueryBasedSectionsTests
             .Callback<InternalItemsQuery>(query => _capturedQuery = query)
             .Returns(new QueryResult<BaseItem>(items));
 
-        _dtoService
-            .Setup(service =>
-                service.GetBaseItemDtos(
-                    It.IsAny<IReadOnlyList<BaseItem>>(),
-                    It.IsAny<DtoOptions>(),
-                    It.IsAny<User>(),
-                    It.IsAny<BaseItem>()
-                )
-            )
-            .Returns(
-                (IReadOnlyList<BaseItem> list, DtoOptions options, User user, BaseItem owner) =>
-                    list.Select(_ => new BaseItemDto { Id = Guid.NewGuid() }).ToArray()
-            );
+        TestDtos.StubGetBaseItemDtos(
+            _dtoService,
+            list => list.Select(_ => new BaseItemDto { Id = Guid.NewGuid() }).ToArray()
+        );
     }
 
     [Fact]

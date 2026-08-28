@@ -1,4 +1,4 @@
-using Jellyfin.Plugin.HomeScreenSections.Configuration;
+﻿using Jellyfin.Plugin.HomeScreenSections.Configuration;
 using Jellyfin.Plugin.HomeScreenSections.Helpers;
 using Jellyfin.Plugin.HomeScreenSections.HomeScreen.Sections.Extra;
 using Jellyfin.Plugin.HomeScreenSections.Library;
@@ -70,7 +70,7 @@ namespace Jellyfin.Plugin.HomeScreenSections.HomeScreen.Sections
 
             VirtualFolderInfo[] folders = _libraryManager
                 .GetVirtualFolders()
-                .Where(x => x.CollectionType == CollectionTypeOptions)
+                .Where(x => x.CollectionType == CollectionTypeOptions || x.IsMixedFolder(_libraryManager))
                 .FilterToUserPermitted(_libraryManager, user);
 
             List<(BaseItem Item, DateTime? PremiereDate)> selectedItems = SearchLatestItems(user, folders, isPlayed);

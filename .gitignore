@@ -2,6 +2,11 @@
 dist/
 TestResults/
 
+# Local tooling/editor artifacts
+node_modules/
+.vscode/
+sqlite_mcp_server.db
+
 # Local analyzer helper scripts (not part of the plugin)
 scripts/fix-analyzers.py
 scripts/fix-next-wave.py

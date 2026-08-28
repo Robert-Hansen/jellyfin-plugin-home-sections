@@ -30,6 +30,8 @@ namespace Jellyfin.Plugin.HomeScreenSections.HomeScreen.Sections
 
         public virtual object? OriginalPayload { get; set; }
 
+        public virtual TranslationMetadata? TranslationMetadata { get; protected set; }
+
         protected abstract BaseItemKind SectionItemKind { get; }
 
         protected abstract CollectionType CollectionType { get; }
@@ -44,7 +46,7 @@ namespace Jellyfin.Plugin.HomeScreenSections.HomeScreen.Sections
         protected IUserManager _userManager { get; }
         protected ILibraryManager _libraryManager { get; }
         protected IDtoService _dtoService { get; }
-        private IServiceProvider ServiceProvider { get; }
+        protected IServiceProvider ServiceProvider { get; }
 
         protected RecentlyAddedSectionBase(
             IUserViewManager userViewManager,
@@ -61,7 +63,23 @@ namespace Jellyfin.Plugin.HomeScreenSections.HomeScreen.Sections
             ServiceProvider = serviceProvider;
         }
 
-        public QueryResult<BaseItemDto> GetResults(HomeScreenSectionPayload payload, IQueryCollection queryCollection)
+        public IEnumerable<PluginConfigurationOption> GetPluginConfigurationOptions()
+        {
+            foreach (PluginConfigurationOption option in GetPluginConfigurationOptionsInternal())
+            {
+                yield return option;
+            }
+        }
+
+        protected virtual IEnumerable<PluginConfigurationOption> GetPluginConfigurationOptionsInternal()
+        {
+            yield break;
+        }
+
+        public virtual QueryResult<BaseItemDto> GetResults(
+            HomeScreenSectionPayload payload,
+            IQueryCollection queryCollection
+        )
         {
             User? user = _userManager.GetUserById(payload.UserId);
 
@@ -81,10 +99,10 @@ namespace Jellyfin.Plugin.HomeScreenSections.HomeScreen.Sections
 
             VirtualFolderInfo[] folders = _libraryManager
                 .GetVirtualFolders()
-                .Where(x => x.CollectionType == CollectionTypeOptions)
+                .Where(x => x.CollectionType == CollectionTypeOptions || x.IsMixedFolder(_libraryManager))
                 .FilterToUserPermitted(_libraryManager, user);
 
-            IEnumerable<BaseItem> recentlyAddedItems = GetItems(user, dtoOptions, folders, isPlayed);
+            IEnumerable<BaseItem> recentlyAddedItems = GetItems(user, dtoOptions, folders, isPlayed, payload);
 
             return new QueryResult<BaseItemDto>(
                 Array.ConvertAll(recentlyAddedItems.ToArray(), i => _dtoService.GetBaseItemDto(i, dtoOptions, user))
@@ -92,6 +110,11 @@ namespace Jellyfin.Plugin.HomeScreenSections.HomeScreen.Sections
         }
 
         public IEnumerable<IHomeScreenSection> CreateInstances(Guid? userId, int instanceCount)
+        {
+            return CreateInstancesInternal(userId);
+        }
+
+        protected virtual IEnumerable<IHomeScreenSection> CreateInstancesInternal(Guid? userId)
         {
             BaseItemDto? originalPayload = LibrarySectionHelper.ResolveLibraryFolderDto(
                 _libraryManager,
@@ -129,7 +152,9 @@ namespace Jellyfin.Plugin.HomeScreenSections.HomeScreen.Sections
             User? user,
             DtoOptions dtoOptions,
             VirtualFolderInfo[] folders,
-            bool? isPlayed
+            bool? isPlayed,
+            HomeScreenSectionPayload payload,
+            Folder? folderOverride = null
         )
         {
             // Default behaviour is to get the 16 most recently added items from each library that matches, then order that by date created and take 16.

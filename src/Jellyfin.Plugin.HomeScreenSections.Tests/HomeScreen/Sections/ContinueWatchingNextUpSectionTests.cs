@@ -45,16 +45,7 @@ public class ContinueWatchingNextUpSectionTests
 
         // NextUpSection pipes GetNextUp items through IDtoService; returning the DTOs we
         // control here lets the merge section see scripted Next Up results.
-        _dtoService
-            .Setup(service =>
-                service.GetBaseItemDtos(
-                    It.IsAny<IReadOnlyList<BaseItem>>(),
-                    It.IsAny<DtoOptions>(),
-                    It.IsAny<User>(),
-                    It.IsAny<BaseItem>()
-                )
-            )
-            .Returns(nextUpDtos);
+        TestDtos.StubGetBaseItemDtos(_dtoService, _ => nextUpDtos);
 
         NextUpSection nextUp = new NextUpSection(
             new Mock<IUserViewManager>().Object,

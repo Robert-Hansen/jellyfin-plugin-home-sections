@@ -44,6 +44,12 @@ public class StandaloneSectionsTests
 
         _userManager.Setup(manager => manager.GetUserById(_userId)).Returns(_user);
 
+        // v12's FilterToUserPermitted consults GetItemsResult for collection folders; an empty
+        // result keeps the folder's own ItemId. Test-level setups override this per test.
+        _libraryManager
+            .Setup(manager => manager.GetItemsResult(It.IsAny<InternalItemsQuery>()))
+            .Returns(new QueryResult<BaseItem>([]));
+
         TestDtos.StubPassthrough(_dtoService);
     }
 

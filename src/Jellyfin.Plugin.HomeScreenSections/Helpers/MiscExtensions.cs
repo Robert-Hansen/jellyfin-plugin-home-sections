@@ -1,5 +1,6 @@
 using System.Reflection;
 using Jellyfin.Data;
+using Jellyfin.Database.Implementations.Enums;
 using MediaBrowser.Controller.Collections;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.Movies;
@@ -19,16 +20,82 @@ public static class MiscExtensions
             ?? Enumerable.Empty<BoxSet>();
     }
 
+    public static bool IsMixedFolder(this VirtualFolderInfo folder, ILibraryManager libraryManager)
+    {
+        if (
+            HomeScreenSectionsPlugin.Instance.CollectionFolderMixedStatus.TryGetValue(folder.Name, out bool mixedFolder)
+        )
+        {
+            return mixedFolder;
+        }
+
+        IReadOnlyList<BaseItem> collectionFolders = libraryManager
+            .GetItemsResult(new InternalItemsQuery() { IncludeItemTypes = new[] { BaseItemKind.CollectionFolder } })
+            .Items;
+
+        BaseItem? collectionFolder = collectionFolders.FirstOrDefault(x =>
+            string.Equals(x.Name, folder.Name, StringComparison.Ordinal)
+        );
+
+        bool hasEpisodes = libraryManager
+            .GetItemsResult(
+                new InternalItemsQuery()
+                {
+                    IncludeItemTypes = new[] { BaseItemKind.Episode },
+                    Limit = 1,
+                    ParentId = collectionFolder?.Id ?? Guid.Empty,
+                    Recursive = true,
+                }
+            )
+            .Items.Any();
+        bool hasMovies = libraryManager
+            .GetItemsResult(
+                new InternalItemsQuery()
+                {
+                    IncludeItemTypes = new[] { BaseItemKind.Movie },
+                    Limit = 1,
+                    ParentId = collectionFolder?.Id ?? Guid.Empty,
+                    Recursive = true,
+                }
+            )
+            .Items.Any();
+
+        return hasEpisodes && hasMovies;
+    }
+
     public static VirtualFolderInfo[] FilterToUserPermitted(
         this IEnumerable<VirtualFolderInfo> folders,
         ILibraryManager libraryManager,
         User? user
     )
     {
+        IReadOnlyList<BaseItem> collectionFolders = libraryManager
+            .GetItemsResult(new InternalItemsQuery() { IncludeItemTypes = new[] { BaseItemKind.CollectionFolder } })
+            .Items;
+
+        IEnumerable<VirtualFolderInfo> filtered = folders.Select(x =>
+        {
+            BaseItem? collectionFolder = collectionFolders.FirstOrDefault(y =>
+                string.Equals(y.Name, x.Name, StringComparison.Ordinal)
+            );
+
+            return new VirtualFolderInfo()
+            {
+                Name = x.Name,
+                CollectionType = x.CollectionType,
+                LibraryOptions = x.LibraryOptions,
+                Locations = x.Locations,
+                PrimaryImageItemId = x.PrimaryImageItemId,
+                RefreshProgress = x.RefreshProgress,
+                RefreshStatus = x.RefreshStatus,
+                ItemId = x.ItemId ?? collectionFolder?.Id.ToString() ?? Guid.Empty.ToString(),
+            };
+        });
+
         // Virtual folders can have a null/invalid ItemId; Guid.Parse would throw
         // ArgumentNullException('input') and take down every section that filters folders
         // (upstream #182). Drop them instead, matching the behaviour of the section queries.
-        IEnumerable<VirtualFolderInfo> filtered = folders.Where(x => Guid.TryParse(x.ItemId, out _));
+        filtered = filtered.Where(x => Guid.TryParse(x.ItemId, out _));
 
         if (user != null)
         {
@@ -40,7 +107,7 @@ public static class MiscExtensions
             .Where(x =>
             {
                 IEnumerable<BaseItem> items = libraryManager.GetItemList(
-                    new InternalItemsQuery(user) { ItemIds = [Guid.Parse(x.ItemId)] }
+                    new InternalItemsQuery(user) { ItemIds = new[] { Guid.Parse(x.ItemId) } }
                 );
 
                 return items.Any();

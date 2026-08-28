@@ -246,5 +246,16 @@
   "Decade": "{0}ernes film",
   "Studio": "{0}",
   "Playlists": "Playlister",
-  "UnwatchedCollections": "Gør samlingerne færdige"
+  "UnwatchedCollections": "Gør samlingerne færdige",
+  "CollectionsSection": "Samlinger",
+  "RecentlyAddedInLibrary": "Nyligt tilføjet i {0}",
+  "GenreSectionName": "Genre",
+  "AdminPerSectionSetting_Configuration": "Konfiguration",
+  "AdminPerSectionSetting_Value": "Værdi",
+  "AdminRecentlyAddedInLibraryGroupEpisodes": "Gruppér episoder efter sæsoner/serier",
+  "AdminRecentlyAddedInLibraryGroupEpisodes_Desc": "Vil du gruppere nyligt tilføjede episoder efter sæsoner/serier? (Bemærk: dette gør sektionen langsommere at indlæse)",
+  "AdminRecentlyAddedShowsItemTypeDropdown": "Elementtype",
+  "AdminRecentlyAddedShowsItemTypeDropdown_Desc": "Hvilken type element vil du vise?",
+  "AdminRecentlyAddedShowsItemTypeDropdown_shows": "Serier",
+  "AdminRecentlyAddedShowsItemTypeDropdown_episodes": "Episoder"
 }

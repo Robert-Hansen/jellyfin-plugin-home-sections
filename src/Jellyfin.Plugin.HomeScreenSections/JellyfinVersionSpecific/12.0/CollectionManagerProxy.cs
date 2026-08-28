@@ -1,5 +1,5 @@
 ﻿using System.Reflection;
-using Jellyfin.Data.Entities;
+using Jellyfin.Database.Implementations.Entities;
 using MediaBrowser.Controller.Collections;
 using MediaBrowser.Controller.Entities.Movies;
 
@@ -7,19 +7,19 @@ namespace Jellyfin.Plugin.HomeScreenSections.JellyfinVersionSpecific
 {
     public class CollectionManagerProxy
     {
-        private readonly ICollectionManager _collectionManager;
+        private readonly ICollectionManager m_collectionManager;
 
         public CollectionManagerProxy(ICollectionManager collectionManager)
         {
-            _collectionManager = collectionManager;
+            m_collectionManager = collectionManager;
         }
 
         public IEnumerable<BoxSet> GetCollections(User user)
         {
-            return _collectionManager
+            return m_collectionManager
                     .GetType()
                     .GetMethod("GetCollections", BindingFlags.Instance | BindingFlags.NonPublic)
-                    ?.Invoke(_collectionManager, new object?[] { user }) as IEnumerable<BoxSet>
+                    ?.Invoke(m_collectionManager, new object?[] { user }) as IEnumerable<BoxSet>
                 ?? Enumerable.Empty<BoxSet>();
         }
     }

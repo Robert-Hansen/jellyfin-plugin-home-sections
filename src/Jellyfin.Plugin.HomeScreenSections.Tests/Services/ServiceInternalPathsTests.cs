@@ -91,6 +91,9 @@ public class ServiceInternalPathsTests
         UserSectionsData data = new UserSectionsData { UserId = _userId, MaxOrderIndex = 0 };
         data.OrderedSections[0] = [section];
         _dataCache.Cache[pageHash] = data;
+        // Mirror GeneratePageHash so seeded pages pass the v12 ownership/expiry checks.
+        _dataCache.PageHashOwnerIds[pageHash] = _userId;
+        _dataCache.PageHashExpiry[pageHash] = DateTime.UtcNow.AddHours(1);
         return pageHash;
     }
 

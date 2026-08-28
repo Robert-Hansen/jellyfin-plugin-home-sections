@@ -106,4 +106,114 @@ public class PluginConfigurationTests
     {
         Assert.Equal(expected, (int)unit);
     }
+
+    private static SectionSettings SettingsWithEntry(string key, string? value, string type)
+    {
+        return new SectionSettings
+        {
+            PluginConfigurations =
+            [
+                new PluginConfigurationEntry
+                {
+                    Key = key,
+                    Value = value,
+                    Type = type,
+                },
+            ],
+        };
+    }
+
+    [Theory]
+    [InlineData("boolean")]
+    [InlineData("bool")]
+    [InlineData("checkbox")]
+    [InlineData("BOOLEAN")]
+    public void GetAdminConfig_parses_boolean_entries(string type)
+    {
+        SectionSettings settings = SettingsWithEntry("enabled", "true", type);
+
+        Assert.True(settings.GetAdminConfig("enabled", false));
+    }
+
+    [Theory]
+    [InlineData("integer")]
+    [InlineData("int32")]
+    [InlineData("int")]
+    public void GetAdminConfig_parses_integer_entries(string type)
+    {
+        SectionSettings settings = SettingsWithEntry("count", "42", type);
+
+        Assert.Equal(42, settings.GetAdminConfig("count", 0));
+    }
+
+    [Theory]
+    [InlineData("double")]
+    [InlineData("number")]
+    [InlineData("numberbox")]
+    public void GetAdminConfig_parses_double_entries(string type)
+    {
+        SectionSettings settings = SettingsWithEntry("ratio", "2.5", type);
+
+        Assert.Equal(2.5, settings.GetAdminConfig("ratio", 0.0));
+    }
+
+    [Fact]
+    public void GetAdminConfig_parses_decimal_entries()
+    {
+        SectionSettings settings = SettingsWithEntry("price", "12.34", "decimal");
+
+        Assert.Equal(12.34m, settings.GetAdminConfig("price", 0m));
+    }
+
+    [Fact]
+    public void GetAdminConfig_returns_string_value_verbatim()
+    {
+        SectionSettings settings = SettingsWithEntry("label", "hello", "string");
+
+        Assert.Equal("hello", settings.GetAdminConfig("label", "fallback"));
+    }
+
+    [Fact]
+    public void GetAdminConfig_returns_default_when_key_missing()
+    {
+        SectionSettings settings = new SectionSettings();
+
+        Assert.Equal(7, settings.GetAdminConfig("missing", 7));
+    }
+
+    [Fact]
+    public void GetAdminConfig_returns_default_when_value_is_null()
+    {
+        SectionSettings settings = SettingsWithEntry("enabled", null, "boolean");
+
+        Assert.False(settings.GetAdminConfig("enabled", false));
+    }
+
+    [Theory]
+    [InlineData("not-a-bool", "boolean")]
+    [InlineData("12.9", "integer")]
+    [InlineData("99999999999999999999", "integer")]
+    public void GetAdminConfig_returns_default_when_value_cannot_be_parsed(string value, string type)
+    {
+        SectionSettings settings = SettingsWithEntry("key", value, type);
+
+        Assert.Equal(3, settings.GetAdminConfig("key", 3));
+        Assert.False(settings.GetAdminConfig<bool>("key"));
+    }
+
+    [Fact]
+    public void GetAdminConfig_uses_convert_for_unknown_types()
+    {
+        SectionSettings settings = SettingsWithEntry("count", "42", "custom-kind");
+
+        Assert.Equal(42, settings.GetAdminConfig("count", 0));
+    }
+
+    [Fact]
+    public void GetAdminConfig_returns_default_when_unknown_type_convert_fails()
+    {
+        SectionSettings settings = SettingsWithEntry("count", "not-a-number", "custom-kind");
+
+        Assert.Equal(5, settings.GetAdminConfig("count", 5));
+    }
 }

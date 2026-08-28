@@ -1,4 +1,4 @@
-using Jellyfin.Extensions;
+﻿using Jellyfin.Extensions;
 using Jellyfin.Plugin.HomeScreenSections.Configuration;
 using Jellyfin.Plugin.HomeScreenSections.Helpers;
 using Jellyfin.Plugin.HomeScreenSections.Library;
@@ -115,6 +115,7 @@ public class TopTenSection : IHomeScreenSection
             ShowDetailsMenu = false,
             ViewMode = SectionViewMode.Portrait,
             AllowViewModeChange = false,
+            PluginConfigurationOptions = (this as IHomeScreenSection).GetPluginConfigurationOptions().ToArray(),
         };
     }
 }

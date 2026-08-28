@@ -11,7 +11,7 @@ on:
       jellyfin_versions:
         description: "Comma-separated Jellyfin versions to build for (must match your server version for catalogue install)"
         required: true
-        default: "10.10.7,10.11.5,10.11.11"
+        default: "10.11.5,10.11.11,12.0.0"
         type: string
       create_github_release:
         description: "Create a GitHub Release with the zip files"
@@ -48,13 +48,21 @@ jobs:
         uses: actions/setup-dotnet@v5
         with:
           dotnet-version: |
-            8.0.x
             9.0.x
-      - name: Test
+            10.0.x
+      - name: Test (10.11.11)
         run: >
           dotnet test
           src/Jellyfin.Plugin.HomeScreenSections.Tests/Jellyfin.Plugin.HomeScreenSections.Tests.csproj
           -c Release
+          -p:JellyfinVersion=10.11.11
+          --verbosity normal
+      - name: Test (12.0.0)
+        run: >
+          dotnet test
+          src/Jellyfin.Plugin.HomeScreenSections.Tests/Jellyfin.Plugin.HomeScreenSections.Tests.csproj
+          -c Release
+          -p:JellyfinVersion=12.0.0
           --verbosity normal
 
   prepare:
@@ -131,8 +139,8 @@ jobs:
         uses: actions/setup-dotnet@v5
         with:
           dotnet-version: |
-            8.0.x
             9.0.x
+            10.0.x
 
       - name: Set plugin assembly version
         shell: bash
@@ -152,8 +160,8 @@ jobs:
           JF="${{ matrix.jellyfin_version }}"
           PROJECT="src/Jellyfin.Plugin.HomeScreenSections/Jellyfin.Plugin.HomeScreenSections.csproj"
 
-          if [[ "$JF" == 10.10.* ]]; then
-            TFM="net8.0"
+          if [[ "$JF" == 12.* ]]; then
+            TFM="net10.0"
           else
             TFM="net9.0"
           fi

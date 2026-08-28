@@ -1,4 +1,4 @@
-using Jellyfin.Extensions;
+﻿using Jellyfin.Extensions;
 using Jellyfin.Plugin.HomeScreenSections.Configuration;
 using Jellyfin.Plugin.HomeScreenSections.Helpers;
 using Jellyfin.Plugin.HomeScreenSections.JellyfinVersionSpecific;
@@ -20,14 +20,13 @@ public class GenreSection : IHomeScreenSection
     public string? Section => "Genre";
     public string? DisplayText { get; set; } = "Genre";
     public int? Limit => 5;
-    public string? Route => null;
+    public string? Route => "originalpayload";
     public string? AdditionalData { get; set; }
 
     /// <summary>
     /// Genre item used as the section title link target.
     /// </summary>
     public object? OriginalPayload { get; set; }
-
     public TranslationMetadata? TranslationMetadata { get; private set; }
 
     private readonly IUserManager _userManager;
@@ -155,6 +154,7 @@ public class GenreSection : IHomeScreenSection
         return new HomeScreenSectionInfo
         {
             Section = Section,
+            AdminTranslationKey = "GenreSectionName",
             DisplayText = DisplayText,
             AdditionalData = AdditionalData,
             Route = Route,
@@ -162,6 +162,7 @@ public class GenreSection : IHomeScreenSection
             OriginalPayload = OriginalPayload,
             ViewMode = SectionViewMode.Landscape,
             AllowHideWatched = true,
+            PluginConfigurationOptions = (this as IHomeScreenSection).GetPluginConfigurationOptions().ToArray(),
         };
     }
 
@@ -172,9 +173,10 @@ public class GenreSection : IHomeScreenSection
 
     private List<BaseItem> GetMoviesForGenre(User? user, Genre genre, DtoOptions dtoOptions, bool? isPlayed)
     {
+        // Match GetMovieFolderIds so mixed-folder libraries contribute genre results too.
         VirtualFolderInfo[] folders = _libraryManager
             .GetVirtualFolders()
-            .Where(x => x.CollectionType == CollectionTypeOptions.movies)
+            .Where(x => x.CollectionType == CollectionTypeOptions.movies || x.IsMixedFolder(_libraryManager))
             .FilterToUserPermitted(_libraryManager, user);
 
         return folders
@@ -280,7 +282,7 @@ public class GenreSection : IHomeScreenSection
     {
         VirtualFolderInfo[] folders = _libraryManager
             .GetVirtualFolders()
-            .Where(x => x.CollectionType == CollectionTypeOptions.movies)
+            .Where(x => x.CollectionType == CollectionTypeOptions.movies || x.IsMixedFolder(_libraryManager))
             .FilterToUserPermitted(_libraryManager, user);
 
         return folders.Select(x => Guid.Parse(x.ItemId ?? Guid.Empty.ToString())).Where(x => x != Guid.Empty).ToArray();

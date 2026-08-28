@@ -10,6 +10,12 @@
       dotnet test src/Jellyfin.Plugin.HomeScreenSections.Tests/Jellyfin.Plugin.HomeScreenSections.Tests.csproj -c Release
   -->
     <PropertyGroup>
+        <!--
+        Shared default Jellyfin version so the plugin and test projects agree on the TFM
+        when no -p:JellyfinVersion=... is supplied. 10.11.x builds net9.0; 12.x builds net10.0.
+        -->
+        <JellyfinVersion Condition="'$(JellyfinVersion)' == ''">12.0.0</JellyfinVersion>
+
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>
 

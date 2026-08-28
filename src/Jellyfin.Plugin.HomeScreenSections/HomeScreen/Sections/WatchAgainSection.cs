@@ -1,3 +1,4 @@
+﻿using System.Collections;
 using Jellyfin.Extensions;
 using Jellyfin.Plugin.HomeScreenSections.Configuration;
 using Jellyfin.Plugin.HomeScreenSections.Helpers;
@@ -15,6 +16,7 @@ using MediaBrowser.Model.Dto;
 using MediaBrowser.Model.Entities;
 using MediaBrowser.Model.Querying;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.HomeScreenSections.HomeScreen.Sections
 {
@@ -99,6 +101,7 @@ namespace Jellyfin.Plugin.HomeScreenSections.HomeScreen.Sections
                 Limit = Limit ?? 1,
                 OriginalPayload = OriginalPayload,
                 ViewMode = SectionViewMode.Landscape,
+                PluginConfigurationOptions = (this as IHomeScreenSection).GetPluginConfigurationOptions().ToArray(),
             };
         }
 
@@ -202,7 +205,7 @@ namespace Jellyfin.Plugin.HomeScreenSections.HomeScreen.Sections
             // === Process Movies ===
             VirtualFolderInfo[] movieFolders = LibraryManager
                 .GetVirtualFolders()
-                .Where(x => x.CollectionType == CollectionTypeOptions.movies)
+                .Where(x => x.CollectionType == CollectionTypeOptions.movies || x.IsMixedFolder(LibraryManager))
                 .FilterToUserPermitted(LibraryManager, user);
 
             var playedMovies = movieFolders
@@ -251,7 +254,7 @@ namespace Jellyfin.Plugin.HomeScreenSections.HomeScreen.Sections
             // Phase 1: Get candidates from played episodes
             VirtualFolderInfo[] tvFolders = LibraryManager
                 .GetVirtualFolders()
-                .Where(x => x.CollectionType == CollectionTypeOptions.tvshows)
+                .Where(x => x.CollectionType == CollectionTypeOptions.tvshows || x.IsMixedFolder(LibraryManager))
                 .FilterToUserPermitted(LibraryManager, user);
 
             var candidates = GetSeriesCandidatesFromPlayedEpisodes(user, tvFolders, cutoffDate);

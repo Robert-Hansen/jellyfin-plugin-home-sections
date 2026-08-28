@@ -272,6 +272,7 @@
     
     function loadHomeSection(page, apiClient, user, userSettings, sectionInfo, options) {
         var sectionClass = getSectionClass(sectionInfo);
+        var appRouterParent = {{appRouterParent_hook}};
         console.log("Loading section: ." + sectionClass + ", could also be .section" + options.sectionIndex);
         
         var var5_, var6_, var7_, var8_, elem = page.querySelector('.' + sectionClass + '[data-page="' + window.HssPageMeta.Page + '"]');
@@ -287,12 +288,12 @@
             if (!layoutManager.tv) {
                 try {
                     if (sectionInfo.OriginalPayload) {
-                        titleRoute = p.appRouter.getRouteUrl(sectionInfo.OriginalPayload, {
+                        titleRoute = appRouterParent.appRouter.getRouteUrl(sectionInfo.OriginalPayload, {
                             serverId: apiClient.serverId()
                         });
                     }
                     if ((!titleRoute || titleRoute === '#' || titleRoute === 'undefined') && sectionInfo.Route) {
-                        titleRoute = p.appRouter.getRouteUrl(sectionInfo.Route, {
+                        titleRoute = appRouterParent.appRouter.getRouteUrl(sectionInfo.Route, {
                             serverId: apiClient.serverId()
                         });
                     }
@@ -342,7 +343,7 @@
                     itemsContainer.classList.add(sectionInfo.ContainerClass);
                 }
                 
-                var cardBuilder = {{cardbuilder_hook}}.default;
+                var cardBuilder = {{cardbuilder_hook}};
                 
                 var cardSettings = {
                     ViewMode: sectionInfo.ViewMode,
@@ -352,9 +353,11 @@
                 
                 itemsContainer.fetchData = getHomeScreenSectionFetchFn(apiClient.serverId(), sectionInfo, u.A, userSettings);
                 
-                var getBackdropShape = y.UI;
-                var getPortraitShape = y.xK;
-                var getSquareShape = y.zP;
+                var shapeBuilder = {{shapebuilder_hook}};
+                
+                var getBackdropShape = shapeBuilder.UI;
+                var getPortraitShape = shapeBuilder.xK;
+                var getSquareShape = shapeBuilder.zP;
                 
                 var getShapeFn = getBackdropShape;
                 if (cardSettings.ViewMode === 'Portrait')
@@ -372,7 +375,7 @@
                 
                 var imageHelper = b.Ay;
                 
-                itemsContainer.getItemsHtml = getHomeScreenSectionItemsHtmlFn(userSettings.useEpisodeImagesInNextUpAndResume(), options.enableOverflow, sectionInfo.Section, cardBuilder, getShapeFn, imageHelper, p.appRouter, cardSettings);
+                itemsContainer.getItemsHtml = getHomeScreenSectionItemsHtmlFn(userSettings.useEpisodeImagesInNextUpAndResume(), options.enableOverflow, sectionInfo.Section, cardBuilder, getShapeFn, imageHelper, appRouterParent.appRouter, cardSettings);
                 itemsContainer.parentContainer = elem;
             }
         }
@@ -415,13 +418,19 @@
         if (page !== null) {
             window.HssPageMeta.Page = page;
         } else {
+            // Capture the previous visit's handler before the metadata object is replaced
+            // below; it is removed once the new handler is registered so listeners never stack.
+            var previousScrollHandler = (window.HssPageMeta && window.HssPageMeta.ScrollHandler) || null;
+
             window.HssPageMeta = {
                 UsePagination: hssMeta.PaginationEnabled,
                 Page: 1,
                 ResultsPerPage: hssMeta.NumResultsPerPage,
                 LastScrollHeight: 0,
                 ScrollThreshold: 10,
-                PageHash: uuidv4()
+                PageHash: uuidv4(),
+                ScrollHandler: null,
+                PreviousScrollHandler: previousScrollHandler
             };
             
             // Setup the scrolly event
@@ -431,45 +440,41 @@
                 user: user,
                 userSettings: userSettings
             };
-            
-            // Store the handler on window and remove any leftover from a previous home
+
+            // Store the handler on HssPageMeta and remove any leftover from a previous home
             // visit before re-adding it; without this every navigation back to the home
             // screen stacked another listener (and stale HssPageMeta references) on top
             // of the last, slowing scrolling down over time (upstream #242).
-            if (typeof window.HssScrollHandler === 'function') {
-                window.removeEventListener('scroll', window.HssScrollHandler);
-            }
-
-            window.HssScrollHandler = function () {
+            function hssScrollHandler() {
                 var scrollPosition = window.scrollY + window.innerHeight;
                 var windowHeight = getDocHeight();
 
                 if (window.HssPageMeta.Finished !== true && window.HssPageMeta.IsLoading !== true && scrollPosition > windowHeight - window.HssPageMeta.ScrollThreshold && window.HssPageMeta.LastScrollHeight < window.scrollY) {
                     window.HssPageMeta.IsLoading = true;
-                    
+
                     document.querySelector('#hssLoadingIndicator').style.display = 'block';
-                    
+
                     // Do the calculation after the scroller is turned on
                     windowHeight = getDocHeight();
                     window.scroll(0, windowHeight - (window.innerHeight + window.HssPageMeta.ScrollThreshold));
-                    
+
                     window.HssPageMeta.LastScrollHeight = window.scrollY;
                     window.HssPageMeta.LastWindowHeight = windowHeight;
-                    
+
                     window.HssPageMeta.ScrollFixerHandle = setInterval(function () {
                         window.scroll(0, window.HssPageMeta.LastScrollHeight);
-                        
+
                         if (getDocHeight() > window.HssPageMeta.LastWindowHeight) {
                             clearInterval(window.HssPageMeta.ScrollFixerHandle);
                             window.HssPageMeta.ScrollFixerHandle = undefined;
                         }
                     }, 1);
-                    
+
                     _this.loadSections(window.HssPageCache.elem, window.HssPageCache.apiClient, window.HssPageCache.user, window.HssPageCache.userSettings, window.HssPageMeta.Page + 1).then(function () {
                         document.querySelector('#hssLoadingIndicator').style.display = 'none';
 
                         window.HssPageMeta.IsLoading = false;
-                        
+
                         if (window.HssPageMeta.ScrollFixerHandle) {
                             clearInterval(window.HssPageMeta.ScrollFixerHandle);
                         }
@@ -484,9 +489,16 @@
                         D.body.clientHeight, D.documentElement.clientHeight
                     );
                 }
-            };
+            }
+            
+            if (window.HssPageMeta.PreviousScrollHandler !== null && window.HssPageMeta.PreviousScrollHandler !== undefined) {
+                window.removeEventListener('scroll', window.HssPageMeta.PreviousScrollHandler);
+                window.HssPageMeta.PreviousScrollHandler = null;
+            }
 
-            window.addEventListener('scroll', window.HssScrollHandler);
+            window.HssPageMeta.ScrollHandler = hssScrollHandler;
+
+            window.addEventListener('scroll', hssScrollHandler);
         }
         
         var getSectionsData = {

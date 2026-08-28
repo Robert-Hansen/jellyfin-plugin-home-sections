@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using Jellyfin.Plugin.HomeScreenSections.Configuration;
 using Jellyfin.Plugin.HomeScreenSections.HomeScreen.Sections;
 using Jellyfin.Plugin.HomeScreenSections.HomeScreen.Sections.Extra;
@@ -77,6 +77,7 @@ namespace Jellyfin.Plugin.HomeScreenSections.HomeScreen
                 typeof(RecentlyAddedBooksSection),
                 typeof(RecentlyAddedAudioBooksSection),
                 typeof(RecentlyAddedMusicVideosSection),
+                typeof(RecentlyAddedInLibrarySection),
                 typeof(LatestMoviesSection),
                 typeof(LatestShowsSection),
                 typeof(LatestAlbumsSection),
@@ -87,6 +88,7 @@ namespace Jellyfin.Plugin.HomeScreenSections.HomeScreen
                 typeof(LiveTvSection),
                 typeof(MyListSection),
                 typeof(WatchAgainSection),
+                typeof(CollectionsSection),
                 typeof(DiscoverSection),
                 typeof(DiscoverMoviesSection),
                 typeof(DiscoverTvSection),

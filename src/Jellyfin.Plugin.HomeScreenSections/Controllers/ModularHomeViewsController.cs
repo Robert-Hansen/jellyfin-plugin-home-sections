@@ -1,4 +1,4 @@
-using Jellyfin.Plugin.HomeScreenSections.Configuration;
+﻿using Jellyfin.Plugin.HomeScreenSections.Configuration;
 using Jellyfin.Plugin.HomeScreenSections.Library;
 using Jellyfin.Plugin.HomeScreenSections.Services;
 using MediaBrowser.Model;
@@ -73,7 +73,7 @@ namespace Jellyfin.Plugin.HomeScreenSections.Controllers
                 if (!string.IsNullOrWhiteSpace(language) && item.DisplayText != null)
                 {
                     item.DisplayText = _translationManager.Translate(
-                        item.Section!,
+                        item.AdminTranslationKey ?? item.Section!,
                         language.Trim(),
                         item.DisplayText,
                         section.TranslationMetadata

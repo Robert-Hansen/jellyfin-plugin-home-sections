@@ -1,0 +1,150 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: en-US
+early_access: false
+tone_instructions: >
+  Be direct. Explain why a finding matters in this plugin.
+  Do not suggest style-only changes.
+
+reviews:
+  profile: assertive
+  request_changes_workflow: false
+  high_level_summary: true
+  poem: false
+  review_status: true
+  collapse_walkthrough: false
+  sequence_diagrams: true
+  instructions: |
+    C# Jellyfin server plugin. Formatting is CSharpier; compiler
+    warnings are errors (Meziantou + NetAnalyzers). Never comment on
+    brace style, whitespace, usings order, naming that analyzers
+    already enforce, or "var vs explicit type".
+
+    Always flag:
+    - string == / != (must be string.Equals + StringComparison.Ordinal)
+    - Dictionary/HashSet over strings without StringComparer.Ordinal
+    - bare catch or catch (Exception) without a when-filter
+    - direct _logger.Log* / ILogger extension calls (must use PluginLog)
+    - TODO: comments (NOTE: only)
+    - public APIs that take/return mutable List/Dictionary when
+      IReadOnlyList/IReadOnlyDictionary would do
+    - version-shim drift between 10.11 and 12.0 folders
+    - tests that only pass on one JellyfinVersion
+    - new HomeScreenSectionsPlugin.Instance use outside the
+      "Plugin Instance" xUnit collection
+    - loadSections.js changes that rename minified identifiers
+
+    Prefer correctness, API compatibility across Jellyfin 10.11/12,
+    query cost against ILibraryManager, and disposal over nits.
+
+  auto_review:
+    enabled: true
+    drafts: false
+    auto_incremental_review: true
+
+  path_filters:
+    - "!dist/**"
+    - "!TestResults/**"
+    - "!**/bin/**"
+    - "!**/obj/**"
+    - "!node_modules/**"
+    - "!screenshots/**"
+    - "!manifest.json"
+    - "!src/Jellyfin.Plugin.HomeScreenSections/_Localization/**"
+
+  path_instructions:
+    - path: "**/*.cs"
+      instructions: |
+        Focus on logic, lifetime, and Jellyfin API usage.
+        Flag blocking work on request threads, unbounded
+        ILibraryManager/GetItems queries, missing
+        CancellationToken plumbing, and IDisposable leaks.
+        Config option keys/property names are a public contract.
+
+    - path: "src/Jellyfin.Plugin.HomeScreenSections/JellyfinVersionSpecific/**"
+      instructions: |
+        Shims compile per JellyfinVersion (10.11 -> net9.0, 12.x -> net10.0).
+        Mirror changes across 10.11 and 12.0 unless the API truly diverges.
+        Both flavors must compile and pass tests.
+
+    - path: "src/Jellyfin.Plugin.HomeScreenSections.Tests/**"
+      instructions: |
+        xUnit + Moq. Tests must be valid for both
+        -p:JellyfinVersion=10.11.11 and 12.0.0.
+        Moq loose mocks return null: v12 code needs explicit stubs for
+        ILibraryManager.GetItemsResult and IDtoService.GetBaseItemDtos
+        (TestDtos.StubGetBaseItemDtos, SetupEmptyCollectionFolders).
+        HomeScreenSectionsPlugin.Instance tests belong to the
+        "Plugin Instance" collection.
+
+        Flag: missing assertions; tests that only prove the mock was
+        called; Thread.Sleep; shared static mutation without the
+        collection; Theory candidates written as copy-pasted Facts;
+        untested failure/cancel paths on new branches; tests that
+        would pass if the production method were a no-op.
+
+    - path: "**/loadSections.js"
+      instructions: |
+        Injected into Jellyfin's minified UI. Hook ids (p.Ay/T/I/i)
+        are build-specific. Do not suggest renaming or replacing them.
+
+    - path: "**/config.html"
+      instructions: |
+        Admin UI JS only reads option.Type/Name/Key/TranslationKey/
+        DropdownOptions/DefaultValue from GetPluginConfigurationOptions().
+        Those names are a contract.
+
+    - path: ".github/workflows/**"
+      instructions: |
+        Keep both flavors in the matrix (10.11.11 / 12.0.0;
+        net9.0 / net10.0) and the 80% line-coverage gate across reports.
+
+  tools:
+    markdownlint:
+      enabled: true
+    yamllint:
+      enabled: true
+    shellcheck:
+      enabled: true
+    actionlint:
+      enabled: true
+    gitleaks:
+      enabled: true
+
+  # Pro+: turn individual checks to error once they stop false-firing
+  pre_merge_checks:
+    custom_checks:
+      - name: "Shim parity"
+        mode: warning
+        instructions: >
+          If JellyfinVersionSpecific/10.11 or 12.0 changed, fail unless
+          the sibling folder was updated or the PR explains a genuine
+          API delta.
+      - name: "Logging surface"
+        mode: warning
+        instructions: >
+          Fail on new _logger.Log* / LoggerExtensions.Log* in
+          non-generated C#. Logging must go through PluginLog.
+      - name: "Test matrix awareness"
+        mode: warning
+        instructions: >
+          Fail if new production branches have no test, or if tests
+          mock v12-only members without the established stub helpers.
+
+knowledge_base:
+  opt_out: false
+  learnings:
+    scope: auto
+  code_guidelines:
+    enabled: true
+
+code_generation:
+  unit_tests:
+    path_instructions:
+      - path: "src/Jellyfin.Plugin.HomeScreenSections.Tests/**"
+        instructions: |
+          xUnit + Moq, both Jellyfin versions, Plugin Instance
+          collection when touching Instance, use TestDtos stubs
+          instead of relying on loose-mock nulls.
+
+chat:
+  auto_reply: true

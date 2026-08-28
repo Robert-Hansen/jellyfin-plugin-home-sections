@@ -6,14 +6,14 @@ namespace Jellyfin.Plugin.HomeScreenSections.JellyfinVersionSpecific
     {
         public static IEnumerable<TaskTriggerInfo> GetStartupTrigger()
         {
-            yield return new TaskTriggerInfo() { Type = TaskTriggerInfo.TriggerStartup };
+            yield return new TaskTriggerInfo() { Type = TaskTriggerInfoType.StartupTrigger };
         }
 
         public static IEnumerable<TaskTriggerInfo> GetDailyTrigger(TimeSpan timeOfDay)
         {
             yield return new TaskTriggerInfo()
             {
-                Type = TaskTriggerInfo.TriggerDaily,
+                Type = TaskTriggerInfoType.DailyTrigger,
                 TimeOfDayTicks = timeOfDay.Ticks,
             };
         }

@@ -1,9 +1,15 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
-        <TargetFramework>net9.0</TargetFramework>
+        <TargetFramework Condition="$(JellyfinVersion.StartsWith('10.11'))">net9.0</TargetFramework>
+        <TargetFramework Condition="$(JellyfinVersion.StartsWith('12.0'))">net10.0</TargetFramework>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <IsPackable>false</IsPackable>
+    </PropertyGroup>
+
+    <!-- Shared test sources branch on this where Jellyfin 12 changed member signatures. -->
+    <PropertyGroup Condition="$(JellyfinVersion.StartsWith('12.0'))">
+        <DefineConstants>$(DefineConstants);JELLYFIN_V12</DefineConstants>
     </PropertyGroup>
 
     <ItemGroup>
@@ -13,14 +19,20 @@
         <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
         <PackageReference Include="xunit" Version="2.9.2" />
         <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" />
-        <!--
+    </ItemGroup>
+
+    <!--
       SkiaSharp's Windows/macOS natives ship inside the main SkiaSharp package, but its
       Linux native (libSkiaSharp.so) is a separate package. Without it the ImageCacheService
       tests throw DllNotFoundException on Linux CI. The NoDependencies flavor bundles its own
       system libs so no host packages (libfontconfig, etc.) are required. Version must match
       the plugin's SkiaSharp exactly or the managed/native compatibility check fails.
     -->
+    <ItemGroup Condition="$(JellyfinVersion.StartsWith('10.11'))">
         <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.116.1" />
+    </ItemGroup>
+    <ItemGroup Condition="$(JellyfinVersion.StartsWith('12.0'))">
+        <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.119.4" />
     </ItemGroup>
 
     <ItemGroup>

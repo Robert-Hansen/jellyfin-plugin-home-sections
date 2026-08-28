@@ -1,6 +1,7 @@
-using Jellyfin.Extensions;
+﻿using Jellyfin.Extensions;
 using Jellyfin.Plugin.HomeScreenSections.Configuration;
 using Jellyfin.Plugin.HomeScreenSections.Helpers;
+using Jellyfin.Plugin.HomeScreenSections.JellyfinVersionSpecific;
 using Jellyfin.Plugin.HomeScreenSections.Library;
 using Jellyfin.Plugin.HomeScreenSections.Model.Dto;
 using MediaBrowser.Controller.Dto;
@@ -99,7 +100,11 @@ namespace Jellyfin.Plugin.HomeScreenSections.HomeScreen.Sections.Persons
             User? user = _userManager.GetUserById(userId ?? Guid.Empty);
             // Want to use the user data at some point to actually weight the people chosen based on watch history, similar to how Genres are picked.
             // For now this is fine to get something in.
-            List<Person> people = _libraryManager.GetPeopleItems(new InternalPeopleQuery(PersonTypes, [])).ToList();
+            // GetPeopleItems returns List<Person> on 10.11 but QueryResult<BaseItem> on 12.x; the shim normalizes both.
+            List<Person> people = _libraryManager
+                .GetPeopleItems(new InternalPeopleQuery(PersonTypes, []))
+                .QueryResultToList<BaseItem, Person>()
+                .ToList();
 
             people.Shuffle();
 
@@ -166,6 +171,7 @@ namespace Jellyfin.Plugin.HomeScreenSections.HomeScreen.Sections.Persons
                 OriginalPayload = OriginalPayload,
                 ViewMode = SectionViewMode.Landscape,
                 AllowHideWatched = true,
+                PluginConfigurationOptions = (this as IHomeScreenSection).GetPluginConfigurationOptions().ToArray(),
             };
         }
     }

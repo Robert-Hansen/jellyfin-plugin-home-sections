@@ -51,6 +51,9 @@ namespace Jellyfin.Plugin.HomeScreenSections.Library
 
         public TranslationMetadata? TranslationMetadata => null;
 
+        public IEnumerable<PluginConfigurationOption> GetPluginConfigurationOptions() =>
+            Array.Empty<PluginConfigurationOption>();
+
         public QueryResult<BaseItemDto> GetResults(HomeScreenSectionPayload payload, IQueryCollection queryCollection);
 
         public IEnumerable<IHomeScreenSection> CreateInstances(Guid? userId, int instanceCount);
@@ -77,6 +80,8 @@ namespace Jellyfin.Plugin.HomeScreenSections.Library
 
     public class HomeScreenSectionInfo
     {
+        public string? AdminTranslationKey { get; set; }
+
         public string? Section { get; set; }
 
         public string? DisplayText { get; set; }
@@ -102,6 +107,9 @@ namespace Jellyfin.Plugin.HomeScreenSections.Library
         public bool AllowHideWatched { get; set; }
 
         public int OrderIndex { get; set; }
+
+        public PluginConfigurationOption[] PluginConfigurationOptions { get; set; } =
+            Array.Empty<PluginConfigurationOption>();
     }
 
     public class ModularHomeUserSettings

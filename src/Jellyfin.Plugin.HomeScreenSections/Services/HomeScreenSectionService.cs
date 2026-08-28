@@ -1,4 +1,4 @@
-using System.Collections.Concurrent;
+﻿using System.Collections.Concurrent;
 using System.Threading.Channels;
 using Jellyfin.Extensions;
 using Jellyfin.Plugin.HomeScreenSections.Configuration;
@@ -80,6 +80,13 @@ namespace Jellyfin.Plugin.HomeScreenSections.Services
             // as we've received a request for it.
             userSectionsData.LastAccessed = DateTime.UtcNow;
 
+            // Refresh the expiry so active pages are not evicted mid-use. The entry can be
+            // missing for pages seeded outside the normal GeneratePageHash flow, so tolerate it.
+            // NOTE: In a future update we should make this configurable.
+            if (_dataCache.PageHashExpiry.TryGetValue(pageHash, out DateTime currentExpiry))
+            {
+                _dataCache.PageHashExpiry.TryUpdate(pageHash, DateTime.UtcNow.AddHours(1), currentExpiry);
+            }
             // Check if the userSectionsData has the data we're after
             int[] orderedKeys = userSectionsData.OrderedSections.Keys.OrderBy(x => x).ToArray();
 
@@ -109,20 +116,38 @@ namespace Jellyfin.Plugin.HomeScreenSections.Services
             Guid? pageHash = null
         )
         {
+            // Kick off the task to remove the expired "temp" user caches to avoid a memory leak.
+            // Fire-and-forget by design; the cleanup result is intentionally not awaited.
+            _ = Task.Run(() => ClearExpiredUserCaches(userId));
+
+            // If the sections were requested with a page hash that wasn't generated for this user,
+            // treat it as a fresh page instead of reading another user's cache.
+            if (pageHash.HasValue && !DoesPageBelongToUser(pageHash.Value, userId))
+            {
+                pageHash = GeneratePageHash(userId);
+            }
+
             if (pageHash == null)
             {
-                pageHash = Guid.NewGuid();
+                pageHash = GetActiveTempPageCacheForUser(userId);
 
-                CacheSectionsForUser(userId, pageHash.Value);
+                if (pageHash == null)
+                {
+                    pageHash = GeneratePageHash(userId);
 
-                int totalSectionCount = _dataCache
-                    .Cache[pageHash.Value]
-                    .OrderedSections.SelectMany(x => x.Value)
-                    .Count();
-                return GetCachedSectionsForUser(userId, language, 1, totalSectionCount, pageHash.Value);
+                    CacheSectionsForUser(userId, pageHash.Value);
+
+                    int totalSectionCount = _dataCache
+                        .Cache[pageHash.Value]
+                        .OrderedSections.SelectMany(x => x.Value)
+                        .Count();
+                    return GetCachedSectionsForUser(userId, language, 1, totalSectionCount, pageHash.Value);
+                }
             }
 
             EnsureCacheStarted(userId, pageHash.Value);
+
+            // A faulted cache build must not spin forever (upstream #247).
             if (!WaitUntilCachePresent(pageHash.Value))
             {
                 return [];
@@ -265,6 +290,15 @@ namespace Jellyfin.Plugin.HomeScreenSections.Services
 
             _buildTasks.TryRemove(pageHash, out _);
             return true;
+        }
+
+        private Guid GeneratePageHash(Guid userId)
+        {
+            Guid pageHash = Guid.NewGuid();
+            _dataCache.PageHashOwnerIds.TryAdd(pageHash, userId);
+            _dataCache.PageHashExpiry.TryAdd(pageHash, DateTime.UtcNow.AddHours(1)); // NOTE: In a future update we should make this configurable.
+
+            return pageHash;
         }
 
         private void WaitUntilCacheHasStartedWork(Guid pageHash)
@@ -593,6 +627,60 @@ namespace Jellyfin.Plugin.HomeScreenSections.Services
 
             Genre? genre = _libraryManager.GetGenre(additionalData);
             return genre != null ? _dtoService.GetBaseItemDto(genre, dtoOptions, user) : null;
+        }
+
+        private async Task ClearExpiredUserCaches(Guid userId)
+        {
+            await Task.Yield();
+
+            Guid[] userPageHashes = _dataCache
+                .PageHashOwnerIds.Where(x => x.Value == userId)
+                .Select(x => x.Key)
+                .ToArray();
+            Guid[] expiredPageHashes = _dataCache
+                .PageHashExpiry.Where(x => userPageHashes.Any(y => y == x.Key))
+                .Where(x => x.Value < DateTime.UtcNow)
+                .Select(x => x.Key)
+                .ToArray();
+
+            foreach (Guid pageHash in expiredPageHashes)
+            {
+                // Discard all temp-page metadata together so an expired hash cannot be
+                // resurrected by GetActiveTempPageCacheForUser or an expiry extension.
+                _dataCache.Cache.TryRemove(pageHash, out _);
+                _dataCache.PageHashOwnerIds.TryRemove(pageHash, out _);
+                _dataCache.PageHashExpiry.TryRemove(pageHash, out _);
+                if (_buildTasks.TryGetValue(pageHash, out Task? buildTask) && buildTask.IsCompleted)
+                {
+                    _buildTasks.TryRemove(pageHash, out _);
+                }
+            }
+        }
+
+        private Guid? GetActiveTempPageCacheForUser(Guid userId)
+        {
+            Guid[] userPageHashes = _dataCache
+                .PageHashOwnerIds.Where(x => x.Value == userId)
+                .Select(x => x.Key)
+                .ToArray();
+            Guid[] activePageHashes = _dataCache
+                .PageHashExpiry.Where(x => userPageHashes.Any(y => y == x.Key))
+                .Where(x => x.Value > DateTime.UtcNow)
+                .OrderByDescending(x => x.Value)
+                .Select(x => x.Key)
+                .ToArray();
+
+            if (activePageHashes.Length == 0)
+            {
+                return null;
+            }
+
+            return activePageHashes.First();
+        }
+
+        private bool DoesPageBelongToUser(Guid pageHash, Guid userId)
+        {
+            return _dataCache.PageHashOwnerIds.TryGetValue(pageHash, out Guid ownerId) && ownerId == userId;
         }
     }
 

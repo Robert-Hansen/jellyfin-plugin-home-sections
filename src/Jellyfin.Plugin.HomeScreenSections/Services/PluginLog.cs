@@ -172,6 +172,20 @@ internal static partial class PluginLog
     )]
     public static partial void FoundLoadSections(ILogger logger, string fileName, Guid transformationId);
 
+    [LoggerMessage(
+        EventId = 1201,
+        Level = LogLevel.Warning,
+        Message = "FileTransformation plugin not found. Please ensure you install FileTransformation otherwise HomeScreenSections will not work."
+    )]
+    public static partial void FileTransformationPluginMissing(ILogger logger);
+
+    [LoggerMessage(
+        EventId = 1202,
+        Level = LogLevel.Warning,
+        Message = "PluginPages plugin not found. Please ensure you install PluginPages otherwise you will not be able to have user overrides in HomeScreenSections."
+    )]
+    public static partial void PluginPagesPluginMissing(ILogger logger);
+
     // --- HomeScreenSectionService ---
     [LoggerMessage(
         EventId = 1300,
