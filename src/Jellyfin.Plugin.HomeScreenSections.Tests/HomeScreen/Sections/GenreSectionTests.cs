@@ -12,8 +12,10 @@ using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.Movies;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Model.Dto;
+using MediaBrowser.Model.Entities;
 using MediaBrowser.Model.Querying;
 using Moq;
+using Moq.Protected;
 
 namespace Jellyfin.Plugin.HomeScreenSections.Tests.HomeScreen.Sections;
 
@@ -220,8 +222,166 @@ public class GenreSectionTests
         Assert.All(picked, g => Assert.Contains(g, s_twoGenres, StringComparer.Ordinal));
     }
 
+    private static VirtualFolderInfo MoviesFolder(Guid id)
+    {
+        return new VirtualFolderInfo
+        {
+            Name = "Movies",
+            ItemId = id.ToString(),
+            CollectionType = CollectionTypeOptions.movies,
+            Locations = ["/media/movies"],
+        };
+    }
+
+    private void SetupMovieFolderPipeline(Guid folderId, Mock<Folder> folder)
+    {
+        _libraryManager.Setup(manager => manager.GetVirtualFolders()).Returns([MoviesFolder(folderId)]);
+        _libraryManager
+            .Setup(manager => manager.GetItemList(It.IsAny<InternalItemsQuery>()))
+            .Returns(
+                (InternalItemsQuery query) =>
+                    query.ItemIds != null && query.ItemIds.Contains(folderId)
+                        ? new BaseItem[]
+                        {
+                            new Movie { Id = folderId, Name = "Movies" },
+                        }
+                        : []
+            );
+        _libraryManager.Setup(manager => manager.GetParentItem(folderId, It.IsAny<Guid?>())).Returns(folder.Object);
+    }
+
+    [Fact]
+    public void GetResults_returns_movies_matching_the_genre()
+    {
+        Guid userId = Guid.NewGuid();
+        User user = new("GenreFan", "AuthProvider", "PasswordResetProvider");
+        _userManager.Setup(manager => manager.GetUserById(userId)).Returns(user);
+
+        Guid folderId = Guid.NewGuid();
+        Movie first = new Movie
+        {
+            Id = Guid.NewGuid(),
+            Name = "First Action Movie",
+            Genres = ["Action"],
+        };
+        Movie second = new Movie
+        {
+            Id = Guid.NewGuid(),
+            Name = "Second Action Movie",
+            Genres = ["Action"],
+        };
+
+        Mock<Folder> folder = new();
+        folder
+            .Protected()
+            .Setup<QueryResult<BaseItem>>("GetItemsInternal", ItExpr.IsAny<InternalItemsQuery>())
+            .Returns(new QueryResult<BaseItem>([first, second]));
+        SetupMovieFolderPipeline(folderId, folder);
+
+        Genre genre = new Genre { Id = Guid.NewGuid(), Name = "Action" };
+        _libraryManager.Setup(manager => manager.GetGenre("Action")).Returns(genre);
+        TestDtos.StubPassthrough(_dtoService);
+
+        QueryResult<BaseItemDto> result = MakeSection()
+            .GetResults(
+                new HomeScreenSectionPayload { UserId = userId, AdditionalData = "Action" },
+                new FakeQueryCollection()
+            );
+
+        Assert.Equal(
+            ["First Action Movie", "Second Action Movie"],
+            result.Items.Select(x => x.Name).Order(StringComparer.Ordinal).ToArray()
+        );
+    }
+
+    [Fact]
+    public void CreateInstances_builds_sections_from_played_and_liked_movies()
+    {
+        Guid userId = Guid.NewGuid();
+        User user = new("GenreFan", "AuthProvider", "PasswordResetProvider");
+        _userManager.Setup(manager => manager.GetUserById(userId)).Returns(user);
+
+        Guid folderId = Guid.NewGuid();
+        Movie playedMovie = new Movie
+        {
+            Id = Guid.NewGuid(),
+            Name = "Played",
+            Genres = ["Action"],
+        };
+        Movie likedMovie = new Movie
+        {
+            Id = Guid.NewGuid(),
+            Name = "Liked",
+            Genres = ["Comedy"],
+        };
+
+        // Register the catch-all first; Moq honours the most recently registered matching
+        // setup, so the query-specific stubs below win for their queries.
+        Mock<Folder> folder = new();
+        folder
+            .Protected()
+            .Setup<QueryResult<BaseItem>>("GetItemsInternal", ItExpr.IsAny<InternalItemsQuery>())
+            .Returns(new QueryResult<BaseItem>([]));
+        folder
+            .Protected()
+            .Setup<QueryResult<BaseItem>>(
+                "GetItemsInternal",
+                ItExpr.Is<InternalItemsQuery>(query => query.IsPlayed == true)
+            )
+            .Returns(new QueryResult<BaseItem>([playedMovie]));
+        folder
+            .Protected()
+            .Setup<QueryResult<BaseItem>>(
+                "GetItemsInternal",
+                ItExpr.Is<InternalItemsQuery>(query => query.IsFavoriteOrLiked == true)
+            )
+            .Returns(new QueryResult<BaseItem>([likedMovie]));
+        SetupMovieFolderPipeline(folderId, folder);
+
+        _userDataManager
+            .Setup(manager => manager.GetUserData(user, It.IsAny<BaseItem>()))
+            .Returns(
+                (User _, BaseItem item) =>
+                    new UserItemData
+                    {
+                        Key = item.Id.ToString("N"),
+                        PlayCount = 3,
+                        LastPlayedDate = DateTime.Now,
+                    }
+            );
+
+        _libraryManager
+            .Setup(manager => manager.GetGenre(It.IsAny<string>()))
+            .Returns((string name) => new Genre { Id = Guid.NewGuid(), Name = name });
+        TestDtos.StubSinglePassthrough(_dtoService);
+
+        List<IHomeScreenSection> instances = [.. MakeSection().CreateInstances(userId, 2)];
+
+        Assert.Equal(2, instances.Count);
+        string?[] genres = instances
+            .Select(x => Assert.IsType<GenreSection>(x).AdditionalData)
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+        // The picker is seeded from the clock, and until the duplicate-genre fix from the
+        // fix/unique-genre-sections branch lands, a high-weight genre can be drawn twice.
+        // Assert the candidate set instead of an exact distribution.
+        Assert.All(genres, genre => Assert.Contains(genre, s_expectedGenres, StringComparer.Ordinal));
+        Assert.All(
+            instances,
+            instance =>
+            {
+                GenreSection genreSection = (GenreSection)instance;
+                Assert.EndsWith(" Movies", genreSection.DisplayText, StringComparison.Ordinal);
+                Assert.NotNull(genreSection.OriginalPayload);
+                Assert.NotNull(genreSection.TranslationMetadata);
+                Assert.Equal(genreSection.AdditionalData, genreSection.TranslationMetadata!.AdditionalContent);
+            }
+        );
+    }
+
     private static readonly string[] s_twoGenres = ["A", "B"];
     private static readonly string[] s_threeGenres = ["A", "B", "C"];
+    private static readonly string?[] s_expectedGenres = ["Action", "Comedy"];
 
     private static object? InvokeGenreStatic(string name, params object?[] args)
     {
